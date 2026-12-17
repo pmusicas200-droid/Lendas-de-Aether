@@ -25,6 +25,15 @@ jobs:
       - name: Configurar Android SDK
         uses: android-actions/setup-android@v4
 
+      - name: Instalar componentes Android exigidos pelo Godot
+        shell: bash
+        run: |
+          yes | sdkmanager --licenses
+          sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0" "build-tools;35.0.0"
+          echo "SDK instalado:"
+          ls -la "$ANDROID_HOME/build-tools"
+          test -x "$ANDROID_HOME/build-tools/34.0.0/apksigner" -o -x "$ANDROID_HOME/build-tools/35.0.0/apksigner"
+
       - name: Criar chave temporária de teste
         shell: bash
         run: |
