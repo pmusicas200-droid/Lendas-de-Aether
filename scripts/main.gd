@@ -573,12 +573,18 @@ func _input(event:InputEvent)->void:
  elif event is InputEventScreenDrag:
   if event.index==move_touch: _update_joystick(event.position)
   elif event.index==look_touch:
-   var delta:=event.position-last_look
-   cam_pivot.rotate_y(-delta.x*0.006)
-   cam.rotation.x=clamp(cam.rotation.x-delta.y*0.003,-0.55,0.12)
+   var drag_delta: Vector2 = event.position-last_look
+   cam_pivot.rotate_y(-drag_delta.x*0.006)
+   cam.rotation.x=clamp(cam.rotation.x-drag_delta.y*0.003,-0.55,0.12)
    last_look=event.position
 
 func _update_joystick(pos:Vector2)->void:
  var size:=get_viewport().get_visible_rect().size
  var center:=Vector2(size.x*0.19,size.y*0.78)
  joystick=((pos-center)/Vector2(95,95)).limit_length(1.0)
+
+func _flat(color:Color)->StyleBoxFlat:
+ var s:=StyleBoxFlat.new()
+ s.bg_color=color
+ s.set_corner_radius_all(9)
+ return s
