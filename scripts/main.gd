@@ -37,8 +37,10 @@ var info_label: Label
 var class_label: Label
 var move_pad: Control
 var notice_timer := 0.0
+var detail_texture: NoiseTexture2D
 
 func _ready() -> void:
+ _create_detail_texture()
  get_window().content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
  _build_world()
  _build_camera()
@@ -237,6 +239,17 @@ func _crystal(p:Vector3) -> void:
  light.omni_range=10
  add_child(light)
 
+func _create_detail_texture()->void:
+ var noise:=FastNoiseLite.new()
+ noise.noise_type=FastNoiseLite.TYPE_SIMPLEX
+ noise.frequency=0.045
+ noise.fractal_octaves=4
+ detail_texture=NoiseTexture2D.new()
+ detail_texture.width=128
+ detail_texture.height=128
+ detail_texture.seamless=true
+ detail_texture.noise=noise
+
 func _mat(c:Color,r:=0.75,glow:=false) -> StandardMaterial3D:
  var m:=StandardMaterial3D.new()
  m.albedo_color=c
@@ -246,17 +259,8 @@ func _mat(c:Color,r:=0.75,glow:=false) -> StandardMaterial3D:
   m.emission_enabled=true
   m.emission=c
   m.emission_energy_multiplier=2.2
- else:
-  var noise:=FastNoiseLite.new()
-  noise.noise_type=FastNoiseLite.TYPE_SIMPLEX
-  noise.frequency=0.045
-  noise.fractal_octaves=4
-  var texture:=NoiseTexture2D.new()
-  texture.width=128
-  texture.height=128
-  texture.seamless=true
-  texture.noise=noise
-  m.albedo_texture=texture
+ elif is_instance_valid(detail_texture):
+  m.albedo_texture=detail_texture
   m.uv1_scale=Vector3(3,3,3)
  return m
 
