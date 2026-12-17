@@ -80,8 +80,30 @@ func _physics_process(delta: float) -> void:
  if dir.length() > 0.05:
   hero.rotation.y = lerp_angle(hero.rotation.y, atan2(dir.x,dir.z), TURN_RATE * delta)
  hero.move_and_slide()
- if enemy_alive and is_instance_valid(enemy) and hero.global_position.distance_to(enemy.global_position) < 1.65:
-  hp = maxi(1,hp-int(delta*5.0))
+ if enemy_alive and is_instance_valid(enemy):
+  var to_hero:Vector3 = hero.global_position-enemy.global_position
+  to_hero.y=0
+  var distance:=to_hero.length()
+  if distance>1.45 and distance<24.0:
+   var chase:=to_hero.normalized()
+   enemy.velocity.x=chase.x*2.0
+   enemy.velocity.z=chase.z*2.0
+   enemy.rotation.y=lerp_angle(enemy.rotation.y,atan2(chase.x,chase.z),4.0*delta)
+  else:
+   enemy.velocity.x=0
+   enemy.velocity.z=0
+  if not enemy.is_on_floor(): enemy.velocity.y-=22.0*delta
+  else: enemy.velocity.y=-0.1
+  enemy.move_and_slide()
+  if distance<1.8:
+   enemy_attack_timer-=delta
+   if enemy_attack_timer<=0:
+    hp=maxi(0,hp-8)
+    enemy_attack_timer=1.35
+    if hp<=0:
+     hp=100
+     hero.global_position=Vector3(0,1,5)
+     _notify("Elyra salvou você. Retorne ao acampamento.")
 
 func _build_world() -> void:
  var world := WorldEnvironment.new()
