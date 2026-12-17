@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900">
+<defs>
+ <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#10244f"/><stop offset=".48" stop-color="#d77f70"/><stop offset="1" stop-color="#f6c58b"/></linearGradient>
+ <linearGradient id="mount" x2="0" y2="1"><stop stop-color="#c4d8e8"/><stop offset="1" stop-color="#344c70"/></linearGradient>
+ <linearGradient id="water" x2="0" y2="1"><stop stop-color="#9bf5ff"/><stop offset="1" stop-color="#187fae"/></linearGradient>
+ <linearGradient id="cape" x2="1" y2="1"><stop stop-color="#8c193f"/><stop offset="1" stop-color="#e35c56"/></linearGradient>
+ <linearGradient id="armor" x2="1" y2="1"><stop stop-color="#f8d98b"/><stop offset=".45" stop-color="#526a91"/><stop offset="1" stop-color="#182c4d"/></linearGradient>
+ <radialGradient id="sun"><stop stop-color="#fff9ce"/><stop offset="1" stop-color="#ffc36b" stop-opacity="0"/></radialGradient>
+</defs>
+<rect width="1600" height="900" fill="url(#sky)"/>
+<circle cx="740" cy="320" r="210" fill="url(#sun)"/><circle cx="740" cy="320" r="54" fill="#fff1bd"/>
+<path d="M0 430 160 300 260 370 420 230 570 400 730 250 900 410 1080 235 1240 380 1400 220 1600 400V900H0Z" fill="url(#mount)"/>
+<path d="M0 520 170 430 310 495 510 380 680 510 860 390 1040 520 1220 390 1410 510 1600 420V900H0Z" fill="#294c55"/>
+<path d="M0 650Q260 500 470 620T900 600T1300 590T1600 620V900H0Z" fill="#173e39"/>
+<path d="M850 900Q900 760 1040 680T1250 520Q1330 485 1390 530Q1310 640 1190 700T1050 900Z" fill="url(#water)" opacity=".9"/>
+<path d="M1010 580Q1050 500 1090 440L1135 480 1100 590Z" fill="#e7faff" opacity=".75"/>
+<!-- distant castle -->
+<g fill="#dce5ee" stroke="#8297b6" stroke-width="8">
+ <path d="M1110 390V270H1170V390M1200 390V205H1275V390M1310 390V245H1375V390M1395 390V285H1450V390Z"/>
+ <path d="M1085 285 1140 205 1195 285M1180 220 1238 115 1295 220M1290 260 1342 175 1395 260M1380 300 1422 230 1470 300Z" fill="#526c98"/>
+ <path d="M1080 390H1485V455H1080Z"/>
+ <path d="M1160 455V370H1215V455M1300 455V355H1355V455M1410 455V370H1460V455Z" fill="#344d76"/>
+</g>
+<!-- waterfalls and crystal -->
+<path d="M1190 455Q1170 570 1210 675L1245 675Q1210 560 1245 455Z" fill="#b7f7ff" opacity=".9"/>
+<path d="M1370 450Q1350 565 1390 700L1420 700Q1390 560 1425 450Z" fill="#72e5ff" opacity=".85"/>
+<path d="M900 650 960 500 1020 650 960 740Z" fill="#5cecff" stroke="#d2ffff" stroke-width="9"/>
+<path d="M960 500V740" stroke="#e6ffff" stroke-width="5"/>
+<!-- foreground rocks -->
+<path d="M0 790 160 710 300 755 420 900H0ZM1100 900 1230 740 1400 720 1600 810V900Z" fill="#172d32"/>
+<!-- hero silhouette and cloak -->
+<path d="M80 900Q100 730 170 620L250 525 390 550 455 690 520 900Z" fill="url(#cape)" stroke="#e4b65e" stroke-width="12"/>
+<path d="M180 590Q205 510 265 470L355 480 410 560 360 655 230 660Z" fill="url(#armor)" stroke="#e8c879" stroke-width="10"/>
+<path d="M230 470Q190 410 220 335Q255 260 335 285Q405 315 390 405L350 490Z" fill="#171d32" stroke="#d7bb83" stroke-width="8"/>
+<path d="M215 360Q180 265 280 230Q365 220 405 320L365 345Q320 285 255 330Z" fill="#20263a"/>
+<path d="M420 560 495 610 540 800 500 830 435 690Z" fill="url(#armor)" stroke="#e6c57b" stroke-width="10"/>
+<path d="M515 785 650 875 635 895 480 825Z" fill="#d6e9f8" stroke="#8adfff" stroke-width="8"/>
+<!-- trees framing -->
+<g fill="#142f2c"><path d="M0 0Q160 70 220 260L120 300Q70 150 0 140ZM1600 0Q1450 70 1400 260L1500 310Q1530 140 1600 120Z"/></g>
+<g fill="#34734e"><circle cx="100" cy="100" r="130"/><circle cx="1510" cy="120" r="145"/><circle cx="35" cy="260" r="110"/><circle cx="1570" cy="300" r="105"/></g>
+<g fill="#f2c56f" opacity=".8"><circle cx="540" cy="680" r="8"/><circle cx="610" cy="735" r="6"/><circle cx="780" cy="690" r="7"/><circle cx="1450" cy="650" r="8"/></g>
+<rect width="1600" height="900" fill="#07152b" opacity=".13"/>
+</svg>
