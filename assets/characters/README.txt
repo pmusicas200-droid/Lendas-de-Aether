@@ -1,0 +1,1 @@
+Imported character assets: knight, wizard, hero, pirate, zombie and princess. GLB files include a humanoid rig and 10 animations each (idle, walk, run, jump, fall, wave, cheer, dance, punch, death). Source and CC0 terms are recorded in LICENSE_CC0.txt.
