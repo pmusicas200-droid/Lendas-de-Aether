@@ -41,6 +41,7 @@ var detail_texture: NoiseTexture2D
 var hero_visual: Node3D
 var enemy_visual: Node3D
 var elyra_visual: Node3D
+var hero_action_timer := 0.0
 
 func _ready() -> void:
  _create_detail_texture()
@@ -65,6 +66,7 @@ func _process(delta: float) -> void:
 
 func _physics_process(delta: float) -> void:
  if not in_game or not is_instance_valid(hero): return
+ hero_action_timer = maxf(0.0, hero_action_timer - delta)
  var axis := joystick
  if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP): axis.y -= 1
  if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN): axis.y += 1
@@ -85,7 +87,7 @@ func _physics_process(delta: float) -> void:
  if dir.length() > 0.05:
   hero.rotation.y = lerp_angle(hero.rotation.y, atan2(dir.x,dir.z), TURN_RATE * delta)
  hero.move_and_slide()
- if is_instance_valid(hero_visual):
+ if is_instance_valid(hero_visual) and hero_action_timer <= 0.0:
   _play_character_animation(hero_visual, "run" if dir.length() > 0.12 else "idle")
  if enemy_alive and is_instance_valid(enemy):
   var to_hero:Vector3 = hero.global_position-enemy.global_position
@@ -111,7 +113,7 @@ func _physics_process(delta: float) -> void:
     enemy_attack_timer=1.35
     if hp<=0:
      hp=100
-     hero.global_position=Vector3(0,1,5)
+     hero.global_position=Vector3(0,-0.05,5)
      _notify("Elyra salvou você. Retorne ao acampamento.")
 
 func _build_world() -> void:
@@ -137,6 +139,15 @@ func _build_world() -> void:
  sun.shadow_enabled = true
  add_child(sun)
  _box("Prado",Vector3(0,-0.55,0),Vector3(120,1,120),Color("#577b55"))
+ var ground_body := StaticBody3D.new()
+ ground_body.name = "Colisao do terreno"
+ ground_body.position = Vector3(0,-0.55,0)
+ var ground_collision := CollisionShape3D.new()
+ var ground_shape := BoxShape3D.new()
+ ground_shape.size = Vector3(120,1,120)
+ ground_collision.shape = ground_shape
+ ground_body.add_child(ground_collision)
+ add_child(ground_body)
  _box("Caminho de pedra",Vector3(0,0.01,2),Vector3(10,0.12,70),Color("#b8a17d"))
  for i in range(24):
   var a := TAU * float(i)/24.0
@@ -300,12 +311,13 @@ func _mat(c:Color,r:=0.75,glow:=false) -> StandardMaterial3D:
 func _build_hero() -> void:
  hero=CharacterBody3D.new()
  hero.name="Herói"
- hero.position=Vector3(0,1,5)
+ hero.position=Vector3(0,-0.05,5)
  var cs:=CollisionShape3D.new()
  var cap:=CapsuleShape3D.new()
  cap.radius=0.42
  cap.height=1.9
  cs.shape=cap
+ cs.position.y=0.95
  hero.add_child(cs)
  _apply_class_appearance()
  add_child(hero)
@@ -429,12 +441,13 @@ func _play_character_animation(model:Node3D, clip:String) -> void:
 
 func _build_enemy() -> void:
  enemy=CharacterBody3D.new()
- enemy.position=Vector3(2,-0.0,-7)
+ enemy.position=Vector3(2,-0.05,-7)
  var cs:=CollisionShape3D.new()
  var cap:=CapsuleShape3D.new()
  cap.radius=0.7
  cap.height=2.2
  cs.shape=cap
+ cs.position.y=1.1
  enemy.add_child(cs)
  var packed := load("res://assets/characters/zombie.glb") as PackedScene
  if packed:
@@ -478,9 +491,15 @@ func _build_ui() -> void:
 
 func _show_title() -> void:
  _clear(lobby)
+ var backdrop := TextureRect.new()
+ backdrop.texture = load("res://assets/cover.svg") as Texture2D
+ backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+ backdrop.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+ backdrop.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+ lobby.add_child(backdrop)
  var shade:=ColorRect.new()
  shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
- shade.color=Color(0.025,0.035,0.08,0.40)
+ shade.color=Color(0.015,0.025,0.06,0.42)
  lobby.add_child(shade)
  var title:=Label.new()
  title.text="LENDAS DE AETHER"
@@ -519,9 +538,15 @@ func _show_title() -> void:
 
 func _show_lobby() -> void:
  _clear(lobby)
+ var backdrop := TextureRect.new()
+ backdrop.texture = load("res://assets/cover.svg") as Texture2D
+ backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+ backdrop.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+ backdrop.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+ lobby.add_child(backdrop)
  var shade:=ColorRect.new()
  shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
- shade.color=Color(0.015,0.025,0.07,0.76)
+ shade.color=Color(0.015,0.025,0.07,0.78)
  lobby.add_child(shade)
  var heading:=Label.new()
  heading.text="ESCOLHA SUA CLASSE"
@@ -595,13 +620,13 @@ func _start_game() -> void:
  lobby.visible=false
  hud.visible=true
  _build_hud()
- hero.global_position=Vector3(0,1,5)
+ hero.global_position=Vector3(0,-0.05,5)
  defeated_count=0
  enemy_hp=100
  enemy_alive=true
  quest_complete=false
  if not is_instance_valid(enemy): _build_enemy()
- else: enemy.global_position=Vector3(2,0,-7)
+ else: enemy.global_position=Vector3(2,-0.05,-7)
  _notify("Elyra: derrote as cinco criaturas que corrompem o bosque.")
 
 func _build_hud() -> void:
@@ -703,12 +728,14 @@ func _clear(node:Node)->void:
 func _attack()->void:
  if not enemy_alive: _notify("O Guardião caiu. Siga até o Cristal brilhante."); return
  if hero.global_position.distance_to(enemy.global_position)>4.5: _notify("Aproxime-se do Guardião para atacar."); return
+ hero_action_timer = 0.75
  _play_character_animation(hero_visual, "sword_slash" if selected_class != "Mago" else "punch")
  _damage(30)
 
 func _skill()->void:
  if not enemy_alive: _notify("O caminho até o Cristal está livre."); return
  if hero.global_position.distance_to(enemy.global_position)>9.0: _notify("Chegue mais perto para lançar a habilidade."); return
+ hero_action_timer = 0.95
  _play_character_animation(hero_visual, "shoot" if selected_class == "Mago" else "sword_slash")
  _damage(int(CLASSES[selected_class].damage))
  _notify(CLASSES[selected_class].skill+"!")
@@ -733,7 +760,7 @@ func _damage(value:int)->void:
  else: _notify("Acerto! Energia do inimigo: "+str(enemy_hp)+"/100")
 
 func _spawn_next_creature()->void:
- var spots: Array[Vector3]=[Vector3(-7,0,-10),Vector3(7,0,-14),Vector3(-9,0,-22),Vector3(8,0,-25)]
+ var spots: Array[Vector3]=[Vector3(-7,-0.05,-10),Vector3(7,-0.05,-14),Vector3(-9,-0.05,-22),Vector3(8,-0.05,-25)]
  var p:Vector3=spots[(defeated_count-1)%spots.size()]
  enemy=CharacterBody3D.new()
  enemy.name="Criatura Corrompida "+str(defeated_count+1)
@@ -743,6 +770,7 @@ func _spawn_next_creature()->void:
  cap.radius=0.62
  cap.height=2.0
  cs.shape=cap
+ cs.position.y=1.0
  enemy.add_child(cs)
  var packed := load("res://assets/characters/zombie.glb") as PackedScene
  if packed:
@@ -768,7 +796,7 @@ func _spawn_next_creature()->void:
 func _build_elyra()->void:
  elyra=Node3D.new()
  elyra.name="Guardiã Elyra"
- elyra.position=Vector3(-4,0,4)
+ elyra.position=Vector3(-4,-0.05,4)
  var packed := load("res://assets/characters/princess.glb") as PackedScene
  if packed:
   elyra_visual = packed.instantiate() as Node3D
