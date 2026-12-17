@@ -72,6 +72,12 @@ jobs:
           verbose: true
           presets_to_export: Android
 
+      - name: Validar scripts GDScript antes de publicar
+        shell: bash
+        run: |
+          GODOT="$HOME/.local/share/godot/godot_executable/Godot_v4.3-stable_linux.x86_64"
+          "$GODOT" --headless --editor --path . --quit
+
       - name: Copiar APK exportado para pasta do projeto
         shell: bash
         run: |
