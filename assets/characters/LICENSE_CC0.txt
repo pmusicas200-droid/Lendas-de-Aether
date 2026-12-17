@@ -1,0 +1,5 @@
+CC0 1.0 Universal (Public Domain Dedication)
+
+The six character models, animations and textures imported in this folder are from Vuena/free-low-poly-characters-cc0, dedicated to the public domain under CC0 1.0. They may be copied, modified, distributed and used commercially without attribution.
+Full legal text: https://creativecommons.org/publicdomain/zero/1.0/legalcode
+Source: https://github.com/Vuena/free-low-poly-characters-cc0

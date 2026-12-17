@@ -38,6 +38,9 @@ var class_label: Label
 var move_pad: Control
 var notice_timer := 0.0
 var detail_texture: NoiseTexture2D
+var hero_visual: Node3D
+var enemy_visual: Node3D
+var elyra_visual: Node3D
 
 func _ready() -> void:
  _create_detail_texture()
@@ -82,6 +85,8 @@ func _physics_process(delta: float) -> void:
  if dir.length() > 0.05:
   hero.rotation.y = lerp_angle(hero.rotation.y, atan2(dir.x,dir.z), TURN_RATE * delta)
  hero.move_and_slide()
+ if is_instance_valid(hero_visual):
+  _play_character_animation(hero_visual, "run" if dir.length() > 0.12 else "idle")
  if enemy_alive and is_instance_valid(enemy):
   var to_hero:Vector3 = hero.global_position-enemy.global_position
   to_hero.y=0
@@ -97,6 +102,8 @@ func _physics_process(delta: float) -> void:
   if not enemy.is_on_floor(): enemy.velocity.y-=22.0*delta
   else: enemy.velocity.y=-0.1
   enemy.move_and_slide()
+  if is_instance_valid(enemy_visual):
+   _play_character_animation(enemy_visual, "run" if distance > 1.8 else "idle")
   if distance<1.8:
    enemy_attack_timer-=delta
    if enemy_attack_timer<=0:
@@ -378,43 +385,47 @@ func _add_box_mesh(parent:Node3D,p:Vector3,s:Vector3,c:Color)->MeshInstance3D:
 func _apply_class_appearance() -> void:
  if not is_instance_valid(hero):
   return
- for child in hero.get_children():
-  if child is MeshInstance3D or child is OmniLight3D:
-   child.queue_free()
- var armor:Color = Color("#263c68")
- var cape:Color = Color("#a73d55")
- var skin:Color = Color("#f0c6a4")
+ if is_instance_valid(hero_visual):
+  hero_visual.queue_free()
+ var model_path := "res://assets/characters/knight.glb"
  if selected_class == "Mago":
-  armor=Color("#39265f")
-  cape=Color("#815bd0")
+  model_path = "res://assets/characters/wizard.glb"
  elif selected_class == "Assassino":
-  armor=Color("#202735")
-  cape=Color("#a52f4c")
- _character_model(hero,armor,cape,skin)
- if selected_class == "Mago":
-  var orb:=MeshInstance3D.new()
-  var sphere:=SphereMesh.new()
-  sphere.radius=0.24
-  orb.mesh=sphere
-  orb.position=Vector3(0.62,1.25,-0.12)
-  orb.material_override=_mat(Color("#9b7cff"),0.18,true)
-  hero.add_child(orb)
-  var glow:=OmniLight3D.new()
-  glow.position=orb.position
-  glow.light_color=Color("#9b7cff")
-  glow.light_energy=0.8
-  glow.omni_range=3.5
-  hero.add_child(glow)
- elif selected_class == "Assassino":
-  for side in [-1.0,1.0]:
-   var dagger:=MeshInstance3D.new()
-   var blade:=BoxMesh.new()
-   blade.size=Vector3(0.09,0.85,0.10)
-   dagger.mesh=blade
-   dagger.position=Vector3(side*0.52,0.85,-0.1)
-   dagger.rotation_degrees.z=side*22.0
-   dagger.material_override=_mat(Color("#c9d5e5"),0.22,true)
-   hero.add_child(dagger)
+  model_path = "res://assets/characters/pirate.glb"
+ var packed := load(model_path) as PackedScene
+ if packed:
+  hero_visual = packed.instantiate() as Node3D
+  hero_visual.name = "Modelo 3D - " + selected_class
+  hero_visual.scale = Vector3(0.92, 0.92, 0.92)
+  hero.add_child(hero_visual)
+  _play_character_animation(hero_visual, "idle")
+ else:
+  var armor:Color = Color("#263c68")
+  var cape:Color = Color("#a73d55")
+  var skin:Color = Color("#f0c6a4")
+  if selected_class == "Mago":
+   armor=Color("#39265f")
+   cape=Color("#815bd0")
+  elif selected_class == "Assassino":
+   armor=Color("#202735")
+   cape=Color("#a52f4c")
+  _character_model(hero,armor,cape,skin)
+
+func _play_character_animation(model:Node3D, clip:String) -> void:
+ if not is_instance_valid(model):
+  return
+ var player := model.find_child("AnimationPlayer", true, false) as AnimationPlayer
+ if not player:
+  return
+ if not player.has_animation(clip):
+  clip = "idle"
+ if player.has_animation(clip):
+  var animation := player.get_animation(clip)
+  if clip in ["idle", "walk", "run", "fall", "cheer", "dance"]:
+   animation.loop_mode = Animation.LOOP_LINEAR
+  if player.current_animation != clip:
+   player.play(clip)
+
 
 func _build_enemy() -> void:
  enemy=CharacterBody3D.new()
@@ -425,14 +436,22 @@ func _build_enemy() -> void:
  cap.height=2.2
  cs.shape=cap
  enemy.add_child(cs)
- var body:=MeshInstance3D.new()
- var bm:=CapsuleMesh.new()
- bm.radius=0.72
- bm.height=2.2
- body.mesh=bm
- body.position.y=1.1
- body.material_override=_mat(Color("#456c63"))
- enemy.add_child(body)
+ var packed := load("res://assets/characters/zombie.glb") as PackedScene
+ if packed:
+  enemy_visual = packed.instantiate() as Node3D
+  enemy_visual.name = "Modelo 3D - Guardião Corrompido"
+  enemy_visual.scale = Vector3(0.95, 0.95, 0.95)
+  enemy.add_child(enemy_visual)
+  _play_character_animation(enemy_visual, "idle")
+ else:
+  var body:=MeshInstance3D.new()
+  var bm:=CapsuleMesh.new()
+  bm.radius=0.72
+  bm.height=2.2
+  body.mesh=bm
+  body.position.y=1.1
+  body.material_override=_mat(Color("#456c63"))
+  enemy.add_child(body)
  add_child(enemy)
 
 func _build_camera() -> void:
@@ -684,11 +703,13 @@ func _clear(node:Node)->void:
 func _attack()->void:
  if not enemy_alive: _notify("O Guardião caiu. Siga até o Cristal brilhante."); return
  if hero.global_position.distance_to(enemy.global_position)>4.5: _notify("Aproxime-se do Guardião para atacar."); return
+ _play_character_animation(hero_visual, "sword_slash" if selected_class != "Mago" else "punch")
  _damage(30)
 
 func _skill()->void:
  if not enemy_alive: _notify("O caminho até o Cristal está livre."); return
  if hero.global_position.distance_to(enemy.global_position)>9.0: _notify("Chegue mais perto para lançar a habilidade."); return
+ _play_character_animation(hero_visual, "shoot" if selected_class == "Mago" else "sword_slash")
  _damage(int(CLASSES[selected_class].damage))
  _notify(CLASSES[selected_class].skill+"!")
 
@@ -723,21 +744,22 @@ func _spawn_next_creature()->void:
  cap.height=2.0
  cs.shape=cap
  enemy.add_child(cs)
- var body:=MeshInstance3D.new()
- var mesh:=CapsuleMesh.new()
- mesh.radius=0.62
- mesh.height=2.0
- body.mesh=mesh
- body.position.y=1.0
- body.material_override=_mat([Color("#456c63"),Color("#665080"),Color("#7b4b4b"),Color("#365a70")][(defeated_count-1)%4],0.5,true)
- enemy.add_child(body)
- var eye:=MeshInstance3D.new()
- var eye_mesh:=SphereMesh.new()
- eye_mesh.radius=0.16
- eye.mesh=eye_mesh
- eye.position=Vector3(0,1.45,-0.48)
- eye.material_override=_mat(Color("#ff526a"),0.2,true)
- enemy.add_child(eye)
+ var packed := load("res://assets/characters/zombie.glb") as PackedScene
+ if packed:
+  enemy_visual = packed.instantiate() as Node3D
+  enemy_visual.name = "Criatura Corrompida 3D"
+  enemy_visual.scale = Vector3(0.9, 0.9, 0.9)
+  enemy.add_child(enemy_visual)
+  _play_character_animation(enemy_visual, "idle")
+ else:
+  var body:=MeshInstance3D.new()
+  var mesh:=CapsuleMesh.new()
+  mesh.radius=0.62
+  mesh.height=2.0
+  body.mesh=mesh
+  body.position.y=1.0
+  body.material_override=_mat(Color("#456c63"),0.5,true)
+  enemy.add_child(body)
  add_child(enemy)
  enemy_hp=100+defeated_count*15
  enemy_attack_timer=0.8
@@ -747,21 +769,29 @@ func _build_elyra()->void:
  elyra=Node3D.new()
  elyra.name="Guardiã Elyra"
  elyra.position=Vector3(-4,0,4)
- var body:=MeshInstance3D.new()
- var capsule:=CapsuleMesh.new()
- capsule.radius=0.38
- capsule.height=1.65
- body.mesh=capsule
- body.position.y=0.95
- body.material_override=_mat(Color("#6e9b9a"),0.45,true)
- elyra.add_child(body)
- var head:=MeshInstance3D.new()
- var sphere:=SphereMesh.new()
- sphere.radius=0.28
- head.mesh=sphere
- head.position.y=2.0
- head.material_override=_mat(Color("#f0c9a7"))
- elyra.add_child(head)
+ var packed := load("res://assets/characters/princess.glb") as PackedScene
+ if packed:
+  elyra_visual = packed.instantiate() as Node3D
+  elyra_visual.name = "Modelo 3D - Elyra"
+  elyra_visual.scale = Vector3(0.9, 0.9, 0.9)
+  elyra.add_child(elyra_visual)
+  _play_character_animation(elyra_visual, "idle")
+ else:
+  var body:=MeshInstance3D.new()
+  var capsule:=CapsuleMesh.new()
+  capsule.radius=0.38
+  capsule.height=1.65
+  body.mesh=capsule
+  body.position.y=0.95
+  body.material_override=_mat(Color("#6e9b9a"),0.45,true)
+  elyra.add_child(body)
+  var head:=MeshInstance3D.new()
+  var sphere:=SphereMesh.new()
+  sphere.radius=0.28
+  head.mesh=sphere
+  head.position.y=2.0
+  head.material_override=_mat(Color("#f0c9a7"))
+  elyra.add_child(head)
  var aura:=OmniLight3D.new()
  aura.position=Vector3(0,1.4,0)
  aura.light_color=Color("#8ee8dc")
