@@ -1002,9 +1002,12 @@ func _input(event:InputEvent)->void:
    last_look=event.position
 
 func _update_joystick(pos:Vector2)->void:
+ # Keep the input origin aligned with the visible pad in _build_hud().
+ # The pad is anchored bottom-left at (50, -190) with a 150x150 size.
  var size:=get_viewport().get_visible_rect().size
- var center:=Vector2(size.x*0.19,size.y*0.78)
- joystick=((pos-center)/Vector2(maxf(82.0,size.x*0.105),maxf(82.0,size.y*0.15))).limit_length(1.0)
+ var center:=Vector2(125.0,size.y-115.0)
+ var radius:=58.0
+ joystick=((pos-center)/Vector2(radius,radius)).limit_length(1.0)
 
 func _flat(color:Color)->StyleBoxFlat:
  var s:=StyleBoxFlat.new()
