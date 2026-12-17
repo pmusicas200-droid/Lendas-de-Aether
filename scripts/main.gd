@@ -230,7 +230,7 @@ func _build_hero() -> void:
  cap.height=1.9
  cs.shape=cap
  hero.add_child(cs)
- _character_model(hero,Color("#263c68"),Color("#a73d55"),Color("#f0c6a4"))
+ _apply_class_appearance()
  add_child(hero)
 
 func _character_model(parent:Node3D,armor:Color,cape:Color,skin:Color) -> void:
@@ -264,6 +264,48 @@ func _character_model(parent:Node3D,armor:Color,cape:Color,skin:Color) -> void:
  sword.rotation_degrees.z=-18
  sword.material_override=_mat(Color("#d7e3ef"),0.25)
  parent.add_child(sword)
+
+
+func _apply_class_appearance() -> void:
+ if not is_instance_valid(hero):
+  return
+ for child in hero.get_children():
+  if child is MeshInstance3D or child is OmniLight3D:
+   child.queue_free()
+ var armor:Color = Color("#263c68")
+ var cape:Color = Color("#a73d55")
+ var skin:Color = Color("#f0c6a4")
+ if selected_class == "Mago":
+  armor=Color("#39265f")
+  cape=Color("#815bd0")
+ elif selected_class == "Assassino":
+  armor=Color("#202735")
+  cape=Color("#a52f4c")
+ _character_model(hero,armor,cape,skin)
+ if selected_class == "Mago":
+  var orb:=MeshInstance3D.new()
+  var sphere:=SphereMesh.new()
+  sphere.radius=0.24
+  orb.mesh=sphere
+  orb.position=Vector3(0.62,1.25,-0.12)
+  orb.material_override=_mat(Color("#9b7cff"),0.18,true)
+  hero.add_child(orb)
+  var glow:=OmniLight3D.new()
+  glow.position=orb.position
+  glow.light_color=Color("#9b7cff")
+  glow.light_energy=0.8
+  glow.omni_range=3.5
+  hero.add_child(glow)
+ elif selected_class == "Assassino":
+  for side in [-1.0,1.0]:
+   var dagger:=MeshInstance3D.new()
+   var blade:=BoxMesh.new()
+   blade.size=Vector3(0.09,0.85,0.10)
+   dagger.mesh=blade
+   dagger.position=Vector3(side*0.52,0.85,-0.1)
+   dagger.rotation_degrees.z=side*22.0
+   dagger.material_override=_mat(Color("#c9d5e5"),0.22,true)
+   hero.add_child(dagger)
 
 func _build_enemy() -> void:
  enemy=CharacterBody3D.new()
@@ -335,6 +377,7 @@ func _show_title() -> void:
  lobby.add_child(subtitle)
  var play:=_ornate_button(lobby,"INICIAR JORNADA",Vector2(-190,-85),Vector2(380,86),Color("#b9853f"))
  play.set_anchors_preset(Control.PRESET_CENTER)
+ play.position=Vector2(-190,-43)
  play.pressed.connect(_show_lobby)
  var footer:=Label.new()
  footer.text="UM MUNDO DE MAGIA • CORAGEM • DESTINO"
@@ -409,12 +452,14 @@ func _show_lobby() -> void:
   var choose:=_ornate_button(card,"ESCOLHER",Vector2.ZERO,Vector2(280,58),CLASSES[n].accent)
   choose.size_flags_horizontal=Control.SIZE_EXPAND_FILL
   choose.pressed.connect(func(): _select_class(n))
- var back:=_ornate_button(lobby,"VOLTAR",Vector2(26,22),Vector2(150,52),Color("#687b9e"))
+ var back:=_ornate_button(lobby,"VOLTAR",Vector2(26,-74),Vector2(150,52),Color("#687b9e"))
  back.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+ back.position=Vector2(26,-74)
  back.pressed.connect(_show_title)
 
 func _select_class(n:String) -> void:
  selected_class=n
+ _apply_class_appearance()
  _start_game()
 
 func _start_game() -> void:
@@ -464,19 +509,22 @@ func _build_hud() -> void:
  mission.add_theme_font_size_override("font_size",18)
  mission.add_theme_color_override("font_color",Color("#fff0cf"))
  hud.add_child(mission)
- var attack:=_ornate_button(hud,"ATACAR",Vector2(-155,-110),Vector2(135,76),Color("#a63f52"))
+ var attack:=_ornate_button(hud,"ATACAR",Vector2.ZERO,Vector2(135,76),Color("#a63f52"))
  attack.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+ attack.position=Vector2(-155,-110)
  attack.pressed.connect(_attack)
- var skill:=_ornate_button(hud,CLASSES[selected_class].skill.to_upper(),Vector2(-310,-195),Vector2(145,68),CLASSES[selected_class].accent)
+ var skill:=_ornate_button(hud,CLASSES[selected_class].skill.to_upper(),Vector2.ZERO,Vector2(145,68),CLASSES[selected_class].accent)
  skill.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+ skill.position=Vector2(-310,-195)
  skill.pressed.connect(_skill)
- var potion:=_ornate_button(hud,"POÇÃO",Vector2(-155,-198),Vector2(135,68),Color("#39876c"))
+ var potion:=_ornate_button(hud,"POÇÃO",Vector2.ZERO,Vector2(135,68),Color("#39876c"))
  potion.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+ potion.position=Vector2(-155,-198)
  potion.pressed.connect(_potion)
  var pad:=Label.new()
  pad.text="◉"
- pad.position=Vector2(50,-190)
  pad.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+ pad.position=Vector2(50,-190)
  pad.size=Vector2(150,150)
  pad.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
  pad.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
@@ -559,7 +607,16 @@ func _refresh_hud()->void:
 func _input(event:InputEvent)->void:
  if not in_game: return
  var size:=get_viewport().get_visible_rect().size
- if event is InputEventScreenTouch:
+ if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
+  if event.pressed and event.position.x < size.x*0.42 and event.position.y > size.y*0.38:
+   move_touch=0
+   _update_joystick(event.position)
+  elif not event.pressed:
+   move_touch=-1
+   joystick=Vector2.ZERO
+ elif event is InputEventMouseMotion and move_touch==0 and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+  _update_joystick(event.position)
+ elif event is InputEventScreenTouch:
   if event.pressed:
    if event.position.x < size.x*0.42 and event.position.y > size.y*0.38:
     move_touch=event.index
@@ -581,7 +638,7 @@ func _input(event:InputEvent)->void:
 func _update_joystick(pos:Vector2)->void:
  var size:=get_viewport().get_visible_rect().size
  var center:=Vector2(size.x*0.19,size.y*0.78)
- joystick=((pos-center)/Vector2(95,95)).limit_length(1.0)
+ joystick=((pos-center)/Vector2(maxf(82.0,size.x*0.105),maxf(82.0,size.y*0.15))).limit_length(1.0)
 
 func _flat(color:Color)->StyleBoxFlat:
  var s:=StyleBoxFlat.new()
