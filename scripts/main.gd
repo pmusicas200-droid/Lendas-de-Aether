@@ -85,6 +85,8 @@ func _physics_process(delta: float) -> void:
  if dir.length() > 0.05:
   hero.rotation.y = lerp_angle(hero.rotation.y, atan2(dir.x,dir.z), TURN_RATE * delta)
  hero.move_and_slide()
+ if is_instance_valid(hero_visual):
+  _play_character_animation(hero_visual, "run" if dir.length() > 0.12 else "idle")
  if enemy_alive and is_instance_valid(enemy):
   var to_hero:Vector3 = hero.global_position-enemy.global_position
   to_hero.y=0
@@ -100,6 +102,8 @@ func _physics_process(delta: float) -> void:
   if not enemy.is_on_floor(): enemy.velocity.y-=22.0*delta
   else: enemy.velocity.y=-0.1
   enemy.move_and_slide()
+  if is_instance_valid(enemy_visual):
+   _play_character_animation(enemy_visual, "run" if distance > 1.8 else "idle")
   if distance<1.8:
    enemy_attack_timer-=delta
    if enemy_attack_timer<=0:
@@ -699,11 +703,13 @@ func _clear(node:Node)->void:
 func _attack()->void:
  if not enemy_alive: _notify("O Guardião caiu. Siga até o Cristal brilhante."); return
  if hero.global_position.distance_to(enemy.global_position)>4.5: _notify("Aproxime-se do Guardião para atacar."); return
+ _play_character_animation(hero_visual, "sword_slash" if selected_class != "Mago" else "punch")
  _damage(30)
 
 func _skill()->void:
  if not enemy_alive: _notify("O caminho até o Cristal está livre."); return
  if hero.global_position.distance_to(enemy.global_position)>9.0: _notify("Chegue mais perto para lançar a habilidade."); return
+ _play_character_animation(hero_visual, "shoot" if selected_class == "Mago" else "sword_slash")
  _damage(int(CLASSES[selected_class].damage))
  _notify(CLASSES[selected_class].skill+"!")
 
