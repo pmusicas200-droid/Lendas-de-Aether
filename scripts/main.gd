@@ -135,6 +135,15 @@ func _build_world() -> void:
   var a := TAU * float(i)/24.0
   var r := 20.0 + float(i%3)*2.5
   _tree(Vector3(cos(a)*r,0,sin(a)*r))
+ # Pedras e vegetacao espalhadas pelo bosque
+ for i in range(18):
+  var p:=Vector3(randf_range(-17,17),0,randf_range(-17,17))
+  if absf(p.x)>4.5 or absf(p.z)>5.0:
+   _rock(p,randf_range(0.45,1.0))
+ for i in range(34):
+  var p:=Vector3(randf_range(-16,16),0.02,randf_range(-16,16))
+  if absf(p.x)>4.5 or absf(p.z)>5.0:
+   _grass_clump(p)
  _castle()
  _cherry_tree(Vector3(8,0,-13))
  _crystal(Vector3(-1,1.4,-17))
@@ -152,6 +161,23 @@ func _box(n:String,p:Vector3,s:Vector3,c:Color) -> MeshInstance3D:
  add_child(m)
  return m
 
+func _rock(p:Vector3,scale_value:float)->void:
+ var rock:=_add_sphere(self,p+Vector3(0,scale_value*0.28,0),scale_value,Color("#777b78"))
+ rock.scale=Vector3(1.2,0.72,0.9)
+ rock.rotation_degrees=Vector3(randf_range(-15,15),randf_range(0,180),randf_range(-12,12))
+
+func _grass_clump(p:Vector3)->void:
+ for i in range(3):
+  var blade:=MeshInstance3D.new()
+  var mesh:=CylinderMesh.new()
+  mesh.top_radius=0.015
+  mesh.bottom_radius=0.055
+  mesh.height=randf_range(0.28,0.52)
+  blade.mesh=mesh
+  blade.position=p+Vector3(randf_range(-0.16,0.16),mesh.height*0.5,randf_range(-0.16,0.16))
+  blade.rotation_degrees=Vector3(randf_range(-12,12),randf_range(0,360),randf_range(-18,18))
+  blade.material_override=_mat([Color("#91a95e"),Color("#6f9652"),Color("#b0b66a")][i],0.9)
+  add_child(blade)
 func _tree(p:Vector3) -> void:
  var t := MeshInstance3D.new()
  var cy := CylinderMesh.new()
