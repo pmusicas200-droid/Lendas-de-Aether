@@ -54,6 +54,7 @@ var bag_panel: PanelContainer
 var bag_summary: Label
 var enemy_hp_bar: ProgressBar
 var enemy_name_label: Label
+var save_exists := false
 
 func _ready() -> void:
  _create_detail_texture()
@@ -64,6 +65,7 @@ func _ready() -> void:
  _build_enemy()
  _build_elyra()
  _build_ui()
+ _load_progress()
  _show_title()
 
 func _process(delta: float) -> void:
@@ -131,7 +133,8 @@ func _physics_process(delta: float) -> void:
      hp=100
      gold=maxi(0,gold-20)
      hero.global_position=Vector3(0,-0.05,5)
-     _notify("Elyra resgatou você. Você perdeu 20 moedas.")
+     _save_progress()
+   _notify("Elyra resgatou você. Você perdeu 20 moedas.")
 
 func _build_world() -> void:
  var world := WorldEnvironment.new()
@@ -747,7 +750,8 @@ func _show_title() -> void:
  subtitle.add_theme_font_size_override("font_size",20)
  subtitle.add_theme_color_override("font_color",Color("#ffe4bd"))
  lobby.add_child(subtitle)
- var play:=_ornate_button(lobby,"INICIAR JORNADA",Vector2(-190,-85),Vector2(380,86),Color("#b9853f"))
+ var action_text:="CONTINUAR JORNADA" if save_exists else "INICIAR JORNADA"
+ var play:=_ornate_button(lobby,action_text,Vector2(-190,-85),Vector2(380,86),Color("#b9853f"))
  play.set_anchors_preset(Control.PRESET_CENTER)
  play.position=Vector2(-190,-43)
  play.pressed.connect(_show_lobby)
@@ -844,30 +848,27 @@ func _show_lobby() -> void:
 func _select_class(n:String) -> void:
  selected_class=n
  _apply_class_appearance()
+ _save_progress()
  _start_game()
 
 func _start_game() -> void:
  in_game=true
  lobby.visible=false
  hud.visible=true
- hp=100
- xp=0
- level=1
- potions=4
- gold=0
- aether_shards=0
- weapon_power=0
- armor_rating=0
- defeated_count=0
- enemy_hp=100
- enemy_hp_max=100
- enemy_alive=true
- enemy_is_boss=false
- quest_complete=false
  skill_cooldown=0.0
  _build_hud()
  hero.global_position=Vector3(0,-0.05,5)
- _build_enemy()
+ if is_instance_valid(enemy):
+  enemy.queue_free()
+ if quest_complete:
+  enemy_alive=false
+  enemy_hp=0
+  enemy_hp_max=1
+ elif defeated_count>0:
+  _spawn_next_creature()
+ else:
+  _build_enemy()
+ _save_progress()
  _notify("Elyra: vença cinco sentinelas e derrote o Guardião da Gruta dos Ecos.")
 
 func _build_hud() -> void:
@@ -1009,6 +1010,7 @@ func _upgrade_weapon()->void:
  gold-=120
  weapon_power+=8
  armor_rating=mini(12,armor_rating+2)
+ _save_progress()
  _refresh_bag()
  _notify("Equipamento aprimorado! +8 de poder e +2 de defesa.")
 
@@ -1083,6 +1085,7 @@ func _damage(value:int)->void:
    level+=1
    hp=mini(100,hp+20)
    gold+=25
+  _save_progress()
  else:
   _notify("Acerto! Energia do inimigo: "+str(enemy_hp)+"/"+str(enemy_hp_max))
 
@@ -1126,6 +1129,32 @@ func _spawn_next_creature()->void:
   body.position.y=1.2 if enemy_is_boss else 1.0
   body.material_override=_mat(Color("#283d4d") if enemy_is_boss else Color("#456c63"),0.5,true)
   enemy.add_child(body)
+ if enemy_is_boss:
+  for side in [-1.0,1.0]:
+   var horn:=MeshInstance3D.new()
+   var horn_mesh:=CylinderMesh.new()
+   horn_mesh.top_radius=0.025
+   horn_mesh.bottom_radius=0.22
+   horn_mesh.height=1.45
+   horn.mesh=horn_mesh
+   horn.position=Vector3(side*0.48,2.65,0.02)
+   horn.rotation.z=deg_to_rad(-side*36.0)
+   horn.material_override=_mat(Color("#201c2b"),0.45)
+   enemy.add_child(horn)
+   var shard:=MeshInstance3D.new()
+   var shard_mesh:=PrismMesh.new()
+   shard_mesh.size=Vector3(0.48,0.95,0.48)
+   shard.mesh=shard_mesh
+   shard.position=Vector3(side*0.82,1.8,-0.12)
+   shard.rotation.z=deg_to_rad(side*25.0)
+   shard.material_override=_mat(Color("#65d9ec"),0.2,true)
+   enemy.add_child(shard)
+  var boss_aura:=OmniLight3D.new()
+  boss_aura.position=Vector3(0,1.6,0)
+  boss_aura.light_color=Color("#42c6dd")
+  boss_aura.light_energy=1.5
+  boss_aura.omni_range=6.5
+  enemy.add_child(boss_aura)
  add_child(enemy)
  enemy_hp=enemy_hp_max
  enemy_attack_timer=0.9
@@ -1180,6 +1209,7 @@ func _talk_elyra()->void:
   quest_complete=false
   defeated_count=0
   _spawn_next_creature()
+  _save_progress()
   _notify("Elyra: O Vale está livre! Recompensa: 150 moedas, 250 XP e 3 poções. Uma nova expedição começa!")
  else:
   _notify("Elyra: Vença cinco sentinelas e o Guardião da Gruta dos Ecos.")
@@ -1189,7 +1219,48 @@ func _potion()->void:
  if hp>=100: _notify("Sua vida está cheia."); return
  potions-=1
  hp=mini(100,hp+42)
+ _save_progress()
  _notify("Poção usada: +42 de vida.")
+
+func _load_progress()->void:
+ var config:=ConfigFile.new()
+ var err:=config.load("user://lendas_de_aether.cfg")
+ if err!=OK:
+  save_exists=false
+  return
+ var stored_class:String=config.get_value("player","class","Guerreiro")
+ if CLASSES.has(stored_class):
+  selected_class=stored_class
+ level=int(config.get_value("player","level",1))
+ xp=int(config.get_value("player","xp",0))
+ hp=int(config.get_value("player","hp",100))
+ potions=int(config.get_value("player","potions",4))
+ gold=int(config.get_value("player","gold",0))
+ aether_shards=int(config.get_value("player","aether_shards",0))
+ weapon_power=int(config.get_value("player","weapon_power",0))
+ armor_rating=int(config.get_value("player","armor_rating",0))
+ defeated_count=int(config.get_value("quest","defeated",0))
+ quest_complete=bool(config.get_value("quest","complete",false))
+ save_exists=true
+
+func _save_progress()->void:
+ var config:=ConfigFile.new()
+ config.set_value("player","class",selected_class)
+ config.set_value("player","level",level)
+ config.set_value("player","xp",xp)
+ config.set_value("player","hp",hp)
+ config.set_value("player","potions",potions)
+ config.set_value("player","gold",gold)
+ config.set_value("player","aether_shards",aether_shards)
+ config.set_value("player","weapon_power",weapon_power)
+ config.set_value("player","armor_rating",armor_rating)
+ config.set_value("quest","defeated",defeated_count)
+ config.set_value("quest","complete",quest_complete)
+ if config.save("user://lendas_de_aether.cfg")==OK:
+  save_exists=true
+
+func _exit_tree()->void:
+ _save_progress()
 
 func _notify(msg:String)->void:
  if info_label:
