@@ -1,12 +1,15 @@
-# Lendas de Aether — Demo 0.1
+# Lendas de Aether — reconstrução 3D
 
-RPG 2D de fantasia para Android. Esta primeira demo inclui uma floresta explorável, herói com vida, slime inimigo, combate, poções, experiência, evolução de nível e a missão de encontrar o Cristal de Aether.
+RPG de fantasia em terceira pessoa para Android, desenvolvido em Godot 4.3 com renderização Compatibility, pensada para celulares como o Redmi Note 10 Pro.
 
-## Controles
-- Setas no canto inferior esquerdo: movimentar.
-- ATACAR: derrotar o slime de perto.
-- POÇÃO: recuperar vida.
-- Depois de derrotar o slime, caminhe até o cristal azul.
+## Versão 0.2
+- Cenário 3D procedural: vale, floresta, ruínas e Cristal de Aether.
+- Câmera em terceira pessoa, com rotação por toque.
+- Guerreiro, Mago e Arqueiro com habilidades distintas.
+- Guardião inimigo, combate, vida, poções e progressão.
+- D-pad grande no lado esquerdo e botões grandes de ataque/habilidade no lado direito.
 
-## Gerar APK
-O GitHub Actions compila o APK automaticamente a cada envio para a branch `main`. O arquivo fica disponível em **Actions → Build Android APK → Artifacts**.
+## APK
+O GitHub Actions exporta o APK Android arm64 automaticamente em cada push na branch main. Abra Actions e baixe o artefato `Lendas-de-Aether-3D-APK`.
+
+Esta é uma base jogável 3D inicial, não um MMORPG completo nem um jogo com assets artísticos finais.
