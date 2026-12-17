@@ -261,38 +261,77 @@ func _build_hero() -> void:
  add_child(hero)
 
 func _character_model(parent:Node3D,armor:Color,cape:Color,skin:Color) -> void:
- var body:=MeshInstance3D.new()
- var bm:=CapsuleMesh.new()
- bm.radius=0.42
- bm.height=1.45
- body.mesh=bm
- body.position.y=0.92
- body.material_override=_mat(armor)
- parent.add_child(body)
- var head:=MeshInstance3D.new()
- var hs:=SphereMesh.new()
- hs.radius=0.31
- head.mesh=hs
- head.position=Vector3(0,1.86,0)
- head.material_override=_mat(skin)
- parent.add_child(head)
- var mantle:=MeshInstance3D.new()
- var bx:=BoxMesh.new()
- bx.size=Vector3(0.88,1.2,0.13)
- mantle.mesh=bx
- mantle.position=Vector3(0,0.92,0.39)
- mantle.material_override=_mat(cape)
- parent.add_child(mantle)
- var sword:=MeshInstance3D.new()
- var blade:=BoxMesh.new()
- blade.size=Vector3(0.12,1.45,0.12)
- sword.mesh=blade
- sword.position=Vector3(0.55,0.95,-0.08)
- sword.rotation_degrees.z=-18
- sword.material_override=_mat(Color("#d7e3ef"),0.25)
- parent.add_child(sword)
+ _add_capsule(parent,Vector3(0,1.02,0),0.36,1.12,armor)
+ _add_sphere(parent,Vector3(0,1.72,0),0.29,skin)
+ # Cabelo e proteção da cabeça
+ var hair:=_add_sphere(parent,Vector3(0,1.91,0.025),0.30,Color("#342b32"))
+ hair.scale=Vector3(1.0,0.62,1.0)
+ _add_box_mesh(parent,Vector3(0,1.49,0),Vector3(0.76,0.16,0.48),Color("#c29a58"))
+ # Peitoral em camadas, ombreiras e detalhes metálicos
+ _add_box_mesh(parent,Vector3(0,1.12,-0.015),Vector3(0.68,0.58,0.34),armor.lightened(0.13))
+ _add_sphere(parent,Vector3(-0.39,1.38,0),0.19,armor.lightened(0.25))
+ _add_sphere(parent,Vector3(0.39,1.38,0),0.19,armor.lightened(0.25))
+ _add_box_mesh(parent,Vector3(0,1.02,-0.20),Vector3(0.30,0.30,0.08),Color("#d7b36e"))
+ _add_box_mesh(parent,Vector3(0,0.77,0),Vector3(0.66,0.13,0.36),Color("#b68a4c"))
+ # Olhos, sobrancelhas e nariz
+ _add_sphere(parent,Vector3(-0.105,1.76,-0.255),0.035,Color("#211d29"))
+ _add_sphere(parent,Vector3(0.105,1.76,-0.255),0.035,Color("#211d29"))
+ _add_box_mesh(parent,Vector3(0,1.70,-0.285),Vector3(0.07,0.10,0.06),skin.darkened(0.12))
+ # Braços articulados, manoplas e luvas
+ _add_capsule(parent,Vector3(-0.48,1.08,0),0.13,0.62,armor.darkened(0.12))
+ _add_capsule(parent,Vector3(0.48,1.08,0),0.13,0.62,armor.darkened(0.12))
+ _add_sphere(parent,Vector3(-0.49,0.72,-0.015),0.15,Color("#c29a58"))
+ _add_sphere(parent,Vector3(0.49,0.72,-0.015),0.15,Color("#c29a58"))
+ # Pernas, joelheiras e botas
+ _add_capsule(parent,Vector3(-0.19,0.43,0),0.15,0.62,armor.darkened(0.20))
+ _add_capsule(parent,Vector3(0.19,0.43,0),0.15,0.62,armor.darkened(0.20))
+ _add_sphere(parent,Vector3(-0.19,0.25,-0.035),0.14,Color("#c29a58"))
+ _add_sphere(parent,Vector3(0.19,0.25,-0.035),0.14,Color("#c29a58"))
+ _add_box_mesh(parent,Vector3(-0.19,0.12,-0.12),Vector3(0.30,0.22,0.48),Color("#302b34"))
+ _add_box_mesh(parent,Vector3(0.19,0.12,-0.12),Vector3(0.30,0.22,0.48),Color("#302b34"))
+ # Capa com volume e borda dourada
+ _add_box_mesh(parent,Vector3(0,0.98,0.31),Vector3(0.82,1.12,0.12),cape)
+ _add_box_mesh(parent,Vector3(0,0.43,0.385),Vector3(0.72,0.08,0.035),Color("#d4ad68"))
+ # Espada com lâmina, guarda e cabo separados
+ _add_box_mesh(parent,Vector3(0.66,1.02,-0.10),Vector3(0.095,1.05,0.075),Color("#dbe8f2"))
+ _add_box_mesh(parent,Vector3(0.66,0.50,-0.10),Vector3(0.34,0.09,0.12),Color("#d5aa59"))
+ _add_box_mesh(parent,Vector3(0.66,0.30,-0.10),Vector3(0.11,0.34,0.11),Color("#49354a"))
 
+func _add_sphere(parent:Node3D,p:Vector3,r:float,c:Color)->MeshInstance3D:
+ var node:=MeshInstance3D.new()
+ var mesh:=SphereMesh.new()
+ mesh.radius=r
+ mesh.height=r*2.0
+ mesh.radial_segments=16
+ mesh.rings=10
+ node.mesh=mesh
+ node.position=p
+ node.material_override=_mat(c,0.68)
+ parent.add_child(node)
+ return node
 
+func _add_capsule(parent:Node3D,p:Vector3,r:float,h:float,c:Color)->MeshInstance3D:
+ var node:=MeshInstance3D.new()
+ var mesh:=CapsuleMesh.new()
+ mesh.radius=r
+ mesh.height=h
+ mesh.radial_segments=12
+ mesh.rings=6
+ node.mesh=mesh
+ node.position=p
+ node.material_override=_mat(c,0.72)
+ parent.add_child(node)
+ return node
+
+func _add_box_mesh(parent:Node3D,p:Vector3,s:Vector3,c:Color)->MeshInstance3D:
+ var node:=MeshInstance3D.new()
+ var mesh:=BoxMesh.new()
+ mesh.size=s
+ node.mesh=mesh
+ node.position=p
+ node.material_override=_mat(c,0.58)
+ parent.add_child(node)
+ return node
 func _apply_class_appearance() -> void:
  if not is_instance_valid(hero):
   return
