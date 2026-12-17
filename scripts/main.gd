@@ -859,6 +859,8 @@ func _start_game() -> void:
 
 func _build_hud() -> void:
  _clear(hud)
+ bag_panel=null
+ bag_summary=null
  var top:=PanelContainer.new()
  top.position=Vector2(18,14)
  top.size=Vector2(330,105)
@@ -883,8 +885,12 @@ func _build_hud() -> void:
  info_label.add_theme_font_size_override("font_size",14)
  info_label.add_theme_color_override("font_color",Color("#f4dfbd"))
  v.add_child(info_label)
+ var bag:=_ornate_button(hud,"BOLSA",Vector2.ZERO,Vector2(140,52),Color("#8a6db1"))
+ bag.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+ bag.position=Vector2(-160,16)
+ bag.pressed.connect(_toggle_bag)
  var mission:=Label.new()
- mission.text="MISSÃO  •  DERROTE AS CINCO CRIATURAS"
+ mission.text="MISSÃO  •  DERROTE CINCO SENTINELAS E O GUARDIÃO"
  mission.set_anchors_preset(Control.PRESET_CENTER_TOP)
  mission.position=Vector2(-300,18)
  mission.size=Vector2(600,38)
@@ -892,6 +898,23 @@ func _build_hud() -> void:
  mission.add_theme_font_size_override("font_size",18)
  mission.add_theme_color_override("font_color",Color("#fff0cf"))
  hud.add_child(mission)
+ var enemy_panel:=VBoxContainer.new()
+ enemy_panel.set_anchors_preset(Control.PRESET_CENTER_TOP)
+ enemy_panel.position=Vector2(-180,62)
+ enemy_panel.size=Vector2(360,42)
+ hud.add_child(enemy_panel)
+ enemy_name_label=Label.new()
+ enemy_name_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+ enemy_name_label.add_theme_font_size_override("font_size",15)
+ enemy_name_label.add_theme_color_override("font_color",Color("#ffe5cb"))
+ enemy_panel.add_child(enemy_name_label)
+ enemy_hp_bar=ProgressBar.new()
+ enemy_hp_bar.max_value=enemy_hp_max
+ enemy_hp_bar.value=enemy_hp
+ enemy_hp_bar.custom_minimum_size.y=12
+ enemy_hp_bar.show_percentage=false
+ enemy_hp_bar.add_theme_stylebox_override("fill",_flat(Color("#b74755")))
+ enemy_panel.add_child(enemy_hp_bar)
  var attack:=_ornate_button(hud,"ATACAR",Vector2.ZERO,Vector2(135,76),Color("#a63f52"))
  attack.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
  attack.position=Vector2(-155,-110)
@@ -927,6 +950,54 @@ func _build_hud() -> void:
  help.add_theme_font_size_override("font_size",12)
  help.add_theme_color_override("font_color",Color("#f7e9d5"))
  hud.add_child(help)
+
+func _toggle_bag()->void:
+ if not is_instance_valid(bag_panel):
+  bag_panel=PanelContainer.new()
+  bag_panel.set_anchors_preset(Control.PRESET_CENTER)
+  bag_panel.position=Vector2(-300,-205)
+  bag_panel.size=Vector2(600,410)
+  bag_panel.add_theme_stylebox_override("panel",_panel_style(Color(0.025,0.045,0.09,0.98),GOLD))
+  hud.add_child(bag_panel)
+  var col:=VBoxContainer.new()
+  col.add_theme_constant_override("separation",12)
+  bag_panel.add_child(col)
+  var heading:=Label.new()
+  heading.text="MOCHILA E EQUIPAMENTO"
+  heading.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+  heading.add_theme_font_size_override("font_size",25)
+  heading.add_theme_color_override("font_color",Color("#ffe7bd"))
+  col.add_child(heading)
+  bag_summary=Label.new()
+  bag_summary.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+  bag_summary.custom_minimum_size=Vector2(540,190)
+  bag_summary.add_theme_font_size_override("font_size",17)
+  bag_summary.add_theme_color_override("font_color",Color("#e8e4ef"))
+  col.add_child(bag_summary)
+  var upgrade:=_ornate_button(bag_panel,"FORJAR ARMA (120 MOEDAS)",Vector2.ZERO,Vector2(530,54),Color("#bf934e"))
+  upgrade.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+  upgrade.pressed.connect(_upgrade_weapon)
+  var close:=_ornate_button(bag_panel,"FECHAR",Vector2.ZERO,Vector2(530,48),Color("#61738e"))
+  close.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+  close.pressed.connect(func(): bag_panel.visible=false)
+ bag_panel.visible=not bag_panel.visible
+ _refresh_bag()
+
+func _refresh_bag()->void:
+ if not is_instance_valid(bag_summary):
+  return
+ var quest_text:="Concluída — retorne a Elyra." if quest_complete else "Derrote 5 sentinelas e vença o Guardião da Gruta."
+ bag_summary.text="MOEDAS: "+str(gold)+"\nFRAGMENTOS DE AETHER: "+str(aether_shards)+"\nPOÇÕES: "+str(potions)+"\n\nARMA: Lâmina do Vale  •  Poder adicional: +"+str(weapon_power)+"\nARMADURA: Couraça do Viajante  •  Defesa: "+str(armor_rating)+"\n\nMISSÃO: "+quest_text+"\nNÍVEL "+str(level)+"  •  EXPERIÊNCIA "+str(xp)+"/100"
+
+func _upgrade_weapon()->void:
+ if gold<120:
+  _notify("Você precisa de 120 moedas para forjar a arma.")
+  return
+ gold-=120
+ weapon_power+=8
+ armor_rating=mini(12,armor_rating+2)
+ _refresh_bag()
+ _notify("Equipamento aprimorado! +8 de poder e +2 de defesa.")
 
 func _ornate_button(parent:Control,txt:String,pos:Vector2,sz:Vector2,accent:Color)->Button:
  var b:=Button.new()
@@ -973,14 +1044,20 @@ func _skill()->void:
  _notify(CLASSES[selected_class].skill+"! Recarrega em 5 segundos.")
 
 func _damage(value:int)->void:
+ var was_boss:=enemy_is_boss
  enemy_hp=maxi(0,enemy_hp-maxi(1,value+weapon_power))
  if enemy_hp==0:
   enemy_alive=false
   if is_instance_valid(enemy):
    enemy.queue_free()
-  xp+=35 if not enemy_is_boss else 180
-  gold+=18 if not enemy_is_boss else 320
-  if not enemy_is_boss:
+  xp+=180 if was_boss else 35
+  gold+=320 if was_boss else 18
+  if was_boss:
+   quest_complete=true
+   aether_shards+=3
+   potions+=2
+   _notify("GUARDIÃO DERROTADO! Você recebeu 3 Fragmentos de Aether e 320 moedas. Volte a Elyra.")
+  else:
    defeated_count+=1
    if defeated_count<5:
     _spawn_next_creature()
@@ -988,17 +1065,11 @@ func _damage(value:int)->void:
    else:
     _spawn_next_creature()
     _notify("As cinco sentinelas caíram. O Guardião despertou na Gruta dos Ecos!")
-  else:
-   quest_complete=true
-   aether_shards+=3
-   potions+=2
-   _notify("GUARDIÃO DERROTADO! Você recebeu 3 Fragmentos de Aether e 320 moedas. Volte a Elyra.")
   while xp>=100:
    xp-=100
    level+=1
    hp=mini(100,hp+20)
    gold+=25
-  enemy_is_boss=false
  else:
   _notify("Acerto! Energia do inimigo: "+str(enemy_hp)+"/"+str(enemy_hp_max))
 
@@ -1094,7 +1165,8 @@ func _talk_elyra()->void:
    hp=mini(100,hp+20)
   quest_complete=false
   defeated_count=0
-  _notify("Elyra: O Vale está livre! Recompensa: 150 moedas, 250 XP e 3 poções.")
+  _spawn_next_creature()
+  _notify("Elyra: O Vale está livre! Recompensa: 150 moedas, 250 XP e 3 poções. Uma nova expedição começa!")
  else:
   _notify("Elyra: Vença cinco sentinelas e o Guardião da Gruta dos Ecos.")
 
@@ -1113,7 +1185,14 @@ func _notify(msg:String)->void:
 func _refresh_hud()->void:
  if hp_bar: hp_bar.value=hp
  if info_label and notice_timer<=0: info_label.text="Nível "+str(level)+" • XP "+str(xp)+"/100 • Criaturas "+str(defeated_count)+"/5 • Poções "+str(potions)
- if class_label: class_label.text="✦ "+selected_class.to_upper()+" • NÍVEL "+str(level)
+ if class_label: class_label.text="✦ "+selected_class.to_upper()+" • NÍVEL "+str(level)+" • "+str(gold)+" MOEDAS
+ if enemy_hp_bar:
+  enemy_hp_bar.max_value=maxi(1,enemy_hp_max)
+  enemy_hp_bar.value=enemy_hp
+ if enemy_name_label:
+  enemy_name_label.text=enemy.name if enemy_alive and is_instance_valid(enemy) else ("MISSÃO CONCLUÍDA" if quest_complete else "BOSQUE EM PAZ")
+ if is_instance_valid(bag_panel) and bag_panel.visible:
+  _refresh_bag()
 
 func _input(event:InputEvent)->void:
  if not in_game: return
