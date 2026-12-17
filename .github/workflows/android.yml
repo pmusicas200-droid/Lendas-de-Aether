@@ -28,7 +28,6 @@ jobs:
       - name: Instalar componentes Android exigidos pelo Godot
         shell: bash
         run: |
-          yes | sdkmanager --licenses
           sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0" "build-tools;35.0.0"
           echo "SDK instalado:"
           ls -la "$ANDROID_HOME/build-tools"
