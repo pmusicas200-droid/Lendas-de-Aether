@@ -28,6 +28,10 @@ var level := 1
 var potions := 3
 var enemy_hp := 100
 var enemy_alive := true
+var defeated_count := 0
+var enemy_attack_timer := 0.0
+var quest_complete := false
+var elyra: Node3D
 var hp_bar: ProgressBar
 var info_label: Label
 var class_label: Label
@@ -40,6 +44,7 @@ func _ready() -> void:
  _build_camera()
  _build_hero()
  _build_enemy()
+ _build_elyra()
  _build_ui()
  _show_title()
 
@@ -468,11 +473,13 @@ func _start_game() -> void:
  hud.visible=true
  _build_hud()
  hero.global_position=Vector3(0,1,5)
+ defeated_count=0
  enemy_hp=100
  enemy_alive=true
+ quest_complete=false
  if not is_instance_valid(enemy): _build_enemy()
  else: enemy.global_position=Vector3(2,0,-7)
- _notify("Missão: derrote o Guardião e alcance o Cristal de Aether.")
+ _notify("Elyra: derrote as cinco criaturas que corrompem o bosque.")
 
 func _build_hud() -> void:
  _clear(hud)
@@ -501,7 +508,7 @@ func _build_hud() -> void:
  info_label.add_theme_color_override("font_color",Color("#f4dfbd"))
  v.add_child(info_label)
  var mission:=Label.new()
- mission.text="MISSÃO  •  ENCONTRE O CRISTAL DE AETHER"
+ mission.text="MISSÃO  •  DERROTE AS CINCO CRIATURAS"
  mission.set_anchors_preset(Control.PRESET_CENTER_TOP)
  mission.position=Vector2(-300,18)
  mission.size=Vector2(600,38)
@@ -517,6 +524,10 @@ func _build_hud() -> void:
  skill.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
  skill.position=Vector2(-310,-195)
  skill.pressed.connect(_skill)
+ var talk:=_ornate_button(hud,"FALAR",Vector2.ZERO,Vector2(125,58),Color("#4b8eaa"))
+ talk.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+ talk.position=Vector2(26,-92)
+ talk.pressed.connect(_talk_elyra)
  var potion:=_ornate_button(hud,"POÇÃO",Vector2.ZERO,Vector2(135,68),Color("#39876c"))
  potion.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
  potion.position=Vector2(-155,-198)
