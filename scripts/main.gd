@@ -269,24 +269,39 @@ func _grass_clump(p:Vector3)->void:
   add_child(blade)
 func _tree(p:Vector3) -> void:
  p.y = _terrain_height(terrain_noise, p.x, p.z)
- var t := MeshInstance3D.new()
- var cy := CylinderMesh.new()
- cy.top_radius=0.2
- cy.bottom_radius=0.36
- cy.height=3.5
- t.mesh=cy
- t.position=p+Vector3(0,1.75,0)
- t.material_override=_mat(Color("#68442f"))
- add_child(t)
- for j in range(3):
-  var c := MeshInstance3D.new()
-  var sp := SphereMesh.new()
-  sp.radius=1.45-float(j)*0.15
-  sp.height=2.2
-  c.mesh=sp
-  c.position=p+Vector3(0,3.0+float(j)*0.7,0)
-  c.material_override=_mat([Color("#326b50"),Color("#397c58"),Color("#488b60")][j])
-  add_child(c)
+ var trunk := MeshInstance3D.new()
+ var trunk_mesh := CylinderMesh.new()
+ trunk_mesh.top_radius = 0.16
+ trunk_mesh.bottom_radius = 0.48
+ trunk_mesh.height = 5.2
+ trunk.mesh = trunk_mesh
+ trunk.position = p + Vector3(0,2.6,0)
+ trunk.material_override = _mat(Color("#59402f"), 0.96)
+ add_child(trunk)
+ for branch_index in range(5):
+  var angle := TAU * float(branch_index) / 5.0 + randf_range(-0.18,0.18)
+  var branch := MeshInstance3D.new()
+  var branch_mesh := CylinderMesh.new()
+  branch_mesh.top_radius = 0.045
+  branch_mesh.bottom_radius = 0.13
+  branch_mesh.height = 1.65
+  branch.mesh = branch_mesh
+  branch.position = p + Vector3(cos(angle)*0.68, 2.3 + float(branch_index%3)*0.58, sin(angle)*0.68)
+  branch.rotation_degrees = Vector3(cos(angle)*-42, rad_to_deg(angle), sin(angle)*42)
+  branch.material_override = trunk.material_override
+  add_child(branch)
+ var foliage_palette := [Color("#244f3d"),Color("#2d6247"),Color("#397653"),Color("#477f59")]
+ for tier in range(4):
+  var crown := MeshInstance3D.new()
+  var crown_mesh := CylinderMesh.new()
+  crown_mesh.top_radius = 0.08
+  crown_mesh.bottom_radius = 1.75 - float(tier)*0.22
+  crown_mesh.height = 2.35
+  crown.mesh = crown_mesh
+  crown.position = p + Vector3(randf_range(-0.16,0.16), 4.1 + float(tier)*0.95, randf_range(-0.16,0.16))
+  crown.rotation_degrees = Vector3(randf_range(-3,3), randf_range(0,360), randf_range(-3,3))
+  crown.material_override = _mat(foliage_palette[tier], 0.92)
+  add_child(crown)
 
 func _cherry_tree(p:Vector3) -> void:
  p.y = _terrain_height(terrain_noise, p.x, p.z)
@@ -324,22 +339,42 @@ func _cherry_tree(p:Vector3) -> void:
   add_child(crown)
 
 func _castle() -> void:
- var stone:=Color("#8798aa")
+ var stone := Color("#77899a")
+ var pale_stone := Color("#a9b5bd")
  var base_y := _terrain_height(terrain_noise, 0.0, -29.0)
- _box("Castelo central",Vector3(0,3 + base_y,-29),Vector3(17,6,5),stone)
- for x in [-7.0,-2.5,2.5,7.0]:
-  _box("Torre",Vector3(x,5.2 + base_y,-29),Vector3(2.4,10,2.5),Color("#9eafc1"))
-  var roof:=MeshInstance3D.new()
-  var cone:=CylinderMesh.new()
-  cone.top_radius=0
-  cone.bottom_radius=1.55
-  cone.height=3.6
-  roof.mesh=cone
-  roof.position=Vector3(x,12 + base_y,-29)
-  roof.material_override=_mat(Color("#526c9b"))
-  add_child(roof)
- _box("Muralha esquerda",Vector3(-13,2 + _terrain_height(terrain_noise,-13,-20),-20),Vector3(2,4,20),stone)
- _box("Muralha direita",Vector3(13,2 + _terrain_height(terrain_noise,13,-20),-20),Vector3(2,4,20),stone)
+ _box("Fundação do castelo", Vector3(0,0.55+base_y,-29), Vector3(21,1.1,12), Color("#4d5862"))
+ _box("Grande salão", Vector3(0,4.2+base_y,-29), Vector3(13,7.2,8), stone)
+ _box("Ala oeste", Vector3(-7.1,3.1+base_y,-29), Vector3(4.2,5.4,8.5), pale_stone)
+ _box("Ala leste", Vector3(7.1,3.1+base_y,-29), Vector3(4.2,5.4,8.5), pale_stone)
+ for x in [-8.2,-4.0,4.0,8.2]:
+  var tower := MeshInstance3D.new()
+  var tower_mesh := CylinderMesh.new()
+  tower_mesh.top_radius = 1.35
+  tower_mesh.bottom_radius = 1.65
+  tower_mesh.height = 12.0
+  tower.mesh = tower_mesh
+  tower.position = Vector3(x,6.0+base_y,-29)
+  tower.material_override = _mat(Color("#9eabb7"),0.9)
+  add_child(tower)
+  var cap := MeshInstance3D.new()
+  var cap_mesh := CylinderMesh.new()
+  cap_mesh.top_radius = 0.0
+  cap_mesh.bottom_radius = 1.65
+  cap_mesh.height = 4.4
+  cap.mesh = cap_mesh
+  cap.position = Vector3(x,14.0+base_y,-29)
+  cap.material_override = _mat(Color("#344c73"),0.82)
+  add_child(cap)
+  for merlon in range(8):
+   var a := TAU * float(merlon) / 8.0
+   var crenel := _box("Ameia da torre", Vector3(x+cos(a)*1.32,12.15+base_y,-29+sin(a)*1.32), Vector3(0.38,0.8,0.38), pale_stone)
+   crenel.rotation.y = a
+ _box("Portão principal", Vector3(0,2.15+base_y,-24.85), Vector3(3.1,4.3,0.35), Color("#342d32"))
+ _box("Arco superior do portão", Vector3(0,4.35+base_y,-24.7), Vector3(4.1,0.6,0.8), Color("#c4a36d"))
+ for side in [-1.0,1.0]:
+  _box("Muralha lateral", Vector3(side*13.0,2.6+_terrain_height(terrain_noise,side*13.0,-20),-20), Vector3(2.1,5.2,21), stone)
+  for merlon in range(7):
+   _box("Ameia da muralha", Vector3(side*13.0,5.5+_terrain_height(terrain_noise,side*13.0,-28+float(merlon)*2.4),-28+float(merlon)*2.4), Vector3(2.3,0.75,0.9), pale_stone)
 
 func _crystal(p:Vector3) -> void:
  var c:=MeshInstance3D.new()
