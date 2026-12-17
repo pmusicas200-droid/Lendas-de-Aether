@@ -592,11 +592,94 @@ func _damage(value:int)->void:
  enemy_hp=maxi(0,enemy_hp-value)
  if enemy_hp==0:
   enemy_alive=false
+  defeated_count+=1
+  xp+=20
+  if xp>=100:
+   xp-=100
+   level+=1
+   hp=mini(100,hp+20)
   if is_instance_valid(enemy): enemy.queue_free()
-  xp+=100
-  level+=1
-  _notify("GUARDIÃO DERROTADO! Vá até o Cristal de Aether.")
- else: _notify("Acerto! Energia do Guardião: "+str(enemy_hp)+"/100")
+  if defeated_count<5:
+   _spawn_next_creature()
+   _notify("Criatura derrotada! "+str(defeated_count)+"/5. Outra criatura surgiu no bosque.")
+  else:
+   quest_complete=true
+   _notify("AS CINCO CRIATURAS FORAM DERROTADAS! Volte e fale com Elyra.")
+ else: _notify("Acerto! Energia do inimigo: "+str(enemy_hp)+"/100")
+
+func _spawn_next_creature()->void:
+ var spots: Array[Vector3]=[Vector3(-7,0,-10),Vector3(7,0,-14),Vector3(-9,0,-22),Vector3(8,0,-25)]
+ var p:Vector3=spots[(defeated_count-1)%spots.size()]
+ enemy=CharacterBody3D.new()
+ enemy.name="Criatura Corrompida "+str(defeated_count+1)
+ enemy.position=p
+ var cs:=CollisionShape3D.new()
+ var cap:=CapsuleShape3D.new()
+ cap.radius=0.62
+ cap.height=2.0
+ cs.shape=cap
+ enemy.add_child(cs)
+ var body:=MeshInstance3D.new()
+ var mesh:=CapsuleMesh.new()
+ mesh.radius=0.62
+ mesh.height=2.0
+ body.mesh=mesh
+ body.position.y=1.0
+ body.material_override=_mat([Color("#456c63"),Color("#665080"),Color("#7b4b4b"),Color("#365a70")][(defeated_count-1)%4],0.5,true)
+ enemy.add_child(body)
+ var eye:=MeshInstance3D.new()
+ var eye_mesh:=SphereMesh.new()
+ eye_mesh.radius=0.16
+ eye.mesh=eye_mesh
+ eye.position=Vector3(0,1.45,-0.48)
+ eye.material_override=_mat(Color("#ff526a"),0.2,true)
+ enemy.add_child(eye)
+ add_child(enemy)
+ enemy_hp=100+defeated_count*15
+ enemy_attack_timer=0.8
+ enemy_alive=true
+
+func _build_elyra()->void:
+ elyra=Node3D.new()
+ elyra.name="Guardiã Elyra"
+ elyra.position=Vector3(-4,0,4)
+ var body:=MeshInstance3D.new()
+ var capsule:=CapsuleMesh.new()
+ capsule.radius=0.38
+ capsule.height=1.65
+ body.mesh=capsule
+ body.position.y=0.95
+ body.material_override=_mat(Color("#6e9b9a"),0.45,true)
+ elyra.add_child(body)
+ var head:=MeshInstance3D.new()
+ var sphere:=SphereMesh.new()
+ sphere.radius=0.28
+ head.mesh=sphere
+ head.position.y=2.0
+ head.material_override=_mat(Color("#f0c9a7"))
+ elyra.add_child(head)
+ var aura:=OmniLight3D.new()
+ aura.position=Vector3(0,1.4,0)
+ aura.light_color=Color("#8ee8dc")
+ aura.light_energy=1.1
+ aura.omni_range=5
+ elyra.add_child(aura)
+ add_child(elyra)
+
+func _talk_elyra()->void:
+ if not is_instance_valid(elyra) or hero.global_position.distance_to(elyra.global_position)>5.5:
+  _notify("Aproxime-se da Guardiã Elyra para conversar.")
+  return
+ if quest_complete:
+  _notify("Elyra: Você salvou o bosque! Recompensa: 300 XP.")
+  xp+=300
+  if xp>=100:
+   level+=xp/100
+   xp=xp%100
+  quest_complete=false
+  defeated_count=0
+ else:
+  _notify("Elyra: Derrote as cinco criaturas e retorne a mim.")
 
 func _potion()->void:
  if potions<=0: _notify("Você não tem poções."); return
@@ -612,7 +695,7 @@ func _notify(msg:String)->void:
 
 func _refresh_hud()->void:
  if hp_bar: hp_bar.value=hp
- if info_label and notice_timer<=0: info_label.text="Nível "+str(level)+" • XP "+str(xp)+"/100 • Poções "+str(potions)
+ if info_label and notice_timer<=0: info_label.text="Nível "+str(level)+" • XP "+str(xp)+"/100 • Criaturas "+str(defeated_count)+"/5 • Poções "+str(potions)
  if class_label: class_label.text="✦ "+selected_class.to_upper()+" • NÍVEL "+str(level)
 
 func _input(event:InputEvent)->void:
