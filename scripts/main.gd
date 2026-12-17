@@ -130,24 +130,23 @@ func _build_world() -> void:
  env.sky = sky
  env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
  env.ambient_light_color = Color("#e8d8ff")
- env.ambient_light_energy = 0.85
+ env.ambient_light_energy = 0.95
+ env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+ env.glow_enabled = true
+ env.glow_intensity = 0.55
+ env.glow_bloom = 0.12
+ env.fog_enabled = true
+ env.fog_light_color = Color("#9fb8c7")
+ env.fog_density = 0.006
  world.environment = env
  add_child(world)
  var sun := DirectionalLight3D.new()
  sun.rotation_degrees = Vector3(-48,-28,0)
- sun.light_energy = 1.5
+ sun.light_energy = 1.35
+ sun.directional_shadow_max_distance = 85.0
  sun.shadow_enabled = true
  add_child(sun)
- _box("Prado",Vector3(0,-0.55,0),Vector3(120,1,120),Color("#577b55"))
- var ground_body := StaticBody3D.new()
- ground_body.name = "Colisao do terreno"
- ground_body.position = Vector3(0,-0.55,0)
- var ground_collision := CollisionShape3D.new()
- var ground_shape := BoxShape3D.new()
- ground_shape.size = Vector3(120,1,120)
- ground_collision.shape = ground_shape
- ground_body.add_child(ground_collision)
- add_child(ground_body)
+ _build_terrain()
  _box("Caminho de pedra",Vector3(0,0.01,2),Vector3(10,0.12,70),Color("#b8a17d"))
  for i in range(24):
   var a := TAU * float(i)/24.0
@@ -167,6 +166,69 @@ func _build_world() -> void:
  _crystal(Vector3(-1,1.4,-17))
  for i in range(12):
   _box("Laje",Vector3(randf_range(-5,5),0.09,randf_range(-5,8)),Vector3(randf_range(0.5,1.4),0.12,randf_range(0.5,1.2)),Color("#c6ae8a"))
+
+func _build_terrain() -> void:
+ var noise := FastNoiseLite.new()
+ noise.noise_type = FastNoiseLite.TYPE_SIMPLEX
+ noise.frequency = 0.028
+ noise.fractal_octaves = 4
+ noise.fractal_lacunarity = 2.1
+ noise.fractal_gain = 0.48
+ var surface := SurfaceTool.new()
+ surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+ var resolution := 96
+ var extent := 60.0
+ for z in range(resolution):
+  for x in range(resolution):
+   var x0 := -extent + 2.0 * extent * float(x) / float(resolution)
+   var x1 := -extent + 2.0 * extent * float(x + 1) / float(resolution)
+   var z0 := -extent + 2.0 * extent * float(z) / float(resolution)
+   var z1 := -extent + 2.0 * extent * float(z + 1) / float(resolution)
+   var p00 := Vector3(x0, _terrain_height(noise, x0, z0), z0)
+   var p10 := Vector3(x1, _terrain_height(noise, x1, z0), z0)
+   var p01 := Vector3(x0, _terrain_height(noise, x0, z1), z1)
+   var p11 := Vector3(x1, _terrain_height(noise, x1, z1), z1)
+   _terrain_vertex(surface, p00)
+   _terrain_vertex(surface, p01)
+   _terrain_vertex(surface, p10)
+   _terrain_vertex(surface, p10)
+   _terrain_vertex(surface, p01)
+   _terrain_vertex(surface, p11)
+ var terrain_mesh := surface.commit()
+ var terrain_instance := MeshInstance3D.new()
+ terrain_instance.name = "Terreno esculpido do Vale de Aether"
+ terrain_instance.mesh = terrain_mesh
+ var terrain_material := StandardMaterial3D.new()
+ terrain_material.albedo_color = Color("#8b9861")
+ terrain_material.albedo_texture = detail_texture
+ terrain_material.uv1_scale = Vector3(0.16, 0.16, 0.16)
+ terrain_material.roughness = 1.0
+ terrain_material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+ terrain_instance.material_override = terrain_material
+ add_child(terrain_instance)
+ var ground_body := StaticBody3D.new()
+ ground_body.name = "Colisao do terreno esculpido"
+ var ground_collision := CollisionShape3D.new()
+ var ground_shape := ConcavePolygonShape3D.new()
+ ground_shape.set_faces(terrain_mesh.get_faces())
+ ground_collision.shape = ground_shape
+ ground_body.add_child(ground_collision)
+ add_child(ground_body)
+
+func _terrain_height(noise: FastNoiseLite, x: float, z: float) -> float:
+ var distance := Vector2(x, z).length()
+ var blend := clampf((distance - 11.0) / 27.0, 0.0, 1.0)
+ blend = blend * blend * (3.0 - 2.0 * blend)
+ var broad := noise.get_noise_2d(x, z) * 4.2
+ var detail := noise.get_noise_2d(x * 2.7 + 91.0, z * 2.7 - 37.0) * 0.7
+ return -0.05 + (broad + detail) * blend
+
+func _terrain_vertex(surface: SurfaceTool, point: Vector3) -> void:
+ var uv := Vector2(point.x, point.z) * 0.16
+ surface.set_uv(uv)
+ var elevation := clampf((point.y + 1.5) / 5.0, 0.0, 1.0)
+ surface.set_color(Color(0.38 + elevation * 0.18, 0.43 + elevation * 0.16, 0.25 + elevation * 0.13, 1.0))
+ surface.add_vertex(point)
 
 func _box(n:String,p:Vector3,s:Vector3,c:Color) -> MeshInstance3D:
  var m := MeshInstance3D.new()
