@@ -1,487 +1,584 @@
 extends Node3D
 
-const HERO_SPEED := 6.0
-const TURN_SPEED := 10.0
+const SPEED := 5.8
+const TURN_RATE := 9.0
+const GOLD := Color("#e7bd70")
+const DARK := Color(0.035, 0.045, 0.09, 0.94)
+const CLASSES := {
+ "Guerreiro": {"accent": Color("#d9a04e"), "desc":"Especialista em combate corpo a corpo, com alta defesa e resistência.", "skill":"Golpe Real", "damage":55},
+ "Mago": {"accent": Color("#b58cff"), "desc":"Canaliza o poder do Aether para lançar magias devastadoras à distância.", "skill":"Orbe Arcano", "damage":70},
+ "Assassino": {"accent": Color("#dc5368"), "desc":"Ágil e letal: ataca com velocidade e precisão.", "skill":"Lâminas Sombrias", "damage":48}
+}
 var hero: CharacterBody3D
 var enemy: CharacterBody3D
-var camera_pivot: Node3D
-var camera: Camera3D
+var cam_pivot: Node3D
+var cam: Camera3D
 var ui: CanvasLayer
+var lobby: Control
+var hud: Control
+var selected_class := "Guerreiro"
+var in_game := false
 var joystick := Vector2.ZERO
-var touch_look := false
-var last_touch := Vector2.ZERO
+var move_touch := -1
+var look_touch := -1
+var last_look := Vector2.ZERO
 var hp := 100
 var xp := 0
 var level := 1
 var potions := 3
 var enemy_hp := 100
 var enemy_alive := true
-var chosen_class := "Guerreiro"
-var class_data := {
-    "Guerreiro": {"color": Color("d9a34e"), "skill": "Impacto", "damage": 55},
-    "Mago": {"color": Color("75c8ff"), "skill": "Orbe Arcano", "damage": 70},
-    "Arqueiro": {"color": Color("80d69a"), "skill": "Flecha Tripla", "damage": 48}
-}
 var hp_bar: ProgressBar
-var enemy_bar: ProgressBar
-var status_label: Label
+var info_label: Label
 var class_label: Label
-var attack_button: Button
-var skill_button: Button
-var class_panel: PanelContainer
-var world_time := 0.0
+var move_pad: Control
+var notice_timer := 0.0
 
 func _ready() -> void:
-    _build_world()
-    _build_hero()
-    _build_enemy()
-    _build_camera()
-    _build_ui()
-    _show_class_select()
+ get_window().content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
+ _build_world()
+ _build_camera()
+ _build_hero()
+ _build_enemy()
+ _build_ui()
+ _show_title()
 
 func _process(delta: float) -> void:
-    world_time += delta
-    if is_instance_valid(enemy) and enemy_alive:
-        enemy.rotation.y += delta * 0.45
-        var d := hero.global_position.distance_to(enemy.global_position)
-        if d < 2.5 and int(world_time * 2.0) % 3 == 0:
-            pass
-    if is_instance_valid(camera_pivot):
-        camera_pivot.global_position = hero.global_position + Vector3(0, 1.25, 0)
-    _update_hud()
+ if is_instance_valid(cam_pivot) and is_instance_valid(hero):
+  if in_game: cam_pivot.global_position = hero.global_position + Vector3(0,1.5,0)
+ if notice_timer > 0:
+  notice_timer -= delta
+ if in_game:
+  if enemy_alive and is_instance_valid(enemy):
+   enemy.rotation.y += delta * 0.32
+  _refresh_hud()
 
 func _physics_process(delta: float) -> void:
-    if not is_instance_valid(hero):
-        return
-    var input_dir := joystick
-    if Input.is_key_pressed(KEY_W): input_dir.y -= 1
-    if Input.is_key_pressed(KEY_S): input_dir.y += 1
-    if Input.is_key_pressed(KEY_A): input_dir.x -= 1
-    if Input.is_key_pressed(KEY_D): input_dir.x += 1
-    input_dir = input_dir.limit_length(1.0)
-    var forward := -camera.global_basis.z
-    forward.y = 0
-    forward = forward.normalized()
-    var right := camera.global_basis.x
-    right.y = 0
-    right = right.normalized()
-    var direction := (right * input_dir.x + forward * -input_dir.y).normalized()
-    hero.velocity.x = direction.x * HERO_SPEED
-    hero.velocity.z = direction.z * HERO_SPEED
-    if not hero.is_on_floor():
-        hero.velocity.y -= 22.0 * delta
-    else:
-        hero.velocity.y = -0.1
-    if direction.length() > 0.08:
-        hero.rotation.y = lerp_angle(hero.rotation.y, atan2(direction.x, direction.z), TURN_SPEED * delta)
-    hero.move_and_slide()
-    if enemy_alive and hero.global_position.distance_to(enemy.global_position) < 1.55:
-        hp = maxi(0, hp - int(delta * 4.0))
-        if hp == 0:
-            hp = 55
-            hero.global_position = Vector3(0, 1, 4)
-            _notify("Você foi resgatado pela Guardiã de Aether.")
+ if not in_game or not is_instance_valid(hero): return
+ var axis := joystick
+ if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP): axis.y -= 1
+ if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN): axis.y += 1
+ if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT): axis.x -= 1
+ if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT): axis.x += 1
+ axis = axis.limit_length(1.0)
+ var forward := -cam.global_basis.z
+ forward.y = 0
+ forward = forward.normalized()
+ var right := cam.global_basis.x
+ right.y = 0
+ right = right.normalized()
+ var dir := (right * axis.x + forward * -axis.y).normalized()
+ hero.velocity.x = dir.x * SPEED
+ hero.velocity.z = dir.z * SPEED
+ if not hero.is_on_floor(): hero.velocity.y -= 22.0 * delta
+ else: hero.velocity.y = -0.1
+ if dir.length() > 0.05:
+  hero.rotation.y = lerp_angle(hero.rotation.y, atan2(dir.x,dir.z), TURN_RATE * delta)
+ hero.move_and_slide()
+ if enemy_alive and is_instance_valid(enemy) and hero.global_position.distance_to(enemy.global_position) < 1.65:
+  hp = maxi(1,hp-int(delta*5.0))
 
 func _build_world() -> void:
-    var env := WorldEnvironment.new()
-    var environment := Environment.new()
-    environment.background_mode = Environment.BG_SKY
-    var sky := Sky.new()
-    var sky_mat := ProceduralSkyMaterial.new()
-    sky_mat.sky_top_color = Color("17385b")
-    sky_mat.sky_horizon_color = Color("e6b88b")
-    sky_mat.ground_bottom_color = Color("142a2b")
-    sky_mat.ground_horizon_color = Color("9a876e")
-    environment.sky = sky
-    sky.sky_material = sky_mat
-    environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-    environment.ambient_light_color = Color("b8d5e8")
-    environment.ambient_light_energy = 0.65
-    env.environment = environment
-    add_child(env)
+ var world := WorldEnvironment.new()
+ var env := Environment.new()
+ env.background_mode = Environment.BG_SKY
+ var sky := Sky.new()
+ var sm := ProceduralSkyMaterial.new()
+ sm.sky_top_color = Color("#477dbb")
+ sm.sky_horizon_color = Color("#f5b8a7")
+ sm.ground_bottom_color = Color("#273a35")
+ sm.ground_horizon_color = Color("#b5a17b")
+ sky.sky_material = sm
+ env.sky = sky
+ env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+ env.ambient_light_color = Color("#e8d8ff")
+ env.ambient_light_energy = 0.85
+ world.environment = env
+ add_child(world)
+ var sun := DirectionalLight3D.new()
+ sun.rotation_degrees = Vector3(-48,-28,0)
+ sun.light_energy = 1.5
+ sun.shadow_enabled = true
+ add_child(sun)
+ _box("Prado",Vector3(0,-0.55,0),Vector3(120,1,120),Color("#577b55"))
+ _box("Caminho de pedra",Vector3(0,0.01,2),Vector3(10,0.12,70),Color("#b8a17d"))
+ for i in range(24):
+  var a := TAU * float(i)/24.0
+  var r := 20.0 + float(i%3)*2.5
+  _tree(Vector3(cos(a)*r,0,sin(a)*r))
+ _castle()
+ _cherry_tree(Vector3(8,0,-13))
+ _crystal(Vector3(-1,1.4,-17))
+ for i in range(12):
+  _box("Laje",Vector3(randf_range(-5,5),0.09,randf_range(-5,8)),Vector3(randf_range(0.5,1.4),0.12,randf_range(0.5,1.2)),Color("#c6ae8a"))
 
-    var sun := DirectionalLight3D.new()
-    sun.rotation_degrees = Vector3(-48, -32, 0)
-    sun.light_energy = 1.35
-    sun.shadow_enabled = true
-    add_child(sun)
+func _box(n:String,p:Vector3,s:Vector3,c:Color) -> MeshInstance3D:
+ var m := MeshInstance3D.new()
+ var b := BoxMesh.new()
+ b.size=s
+ m.mesh=b
+ m.position=p
+ m.name=n
+ m.material_override=_mat(c)
+ add_child(m)
+ return m
 
-    _make_floor()
-    _make_box("Trilha antiga", Vector3(0,0.02,0), Vector3(13,0.06,65), Color("a18a68"))
-    _make_box("Plataforma do cristal", Vector3(0,0.08,-17), Vector3(9,0.18,9), Color("657c83"))
-    for i in range(38):
-        var angle := float(i) * TAU / 38.0
-        var radius := 17.0 + float(i % 4) * 3.4
-        _make_tree(Vector3(cos(angle)*radius,0,sin(angle)*radius))
-    _make_ruin(Vector3(-8,0,-13))
-    _make_ruin(Vector3(9,0,-21))
-    _make_crystal(Vector3(0,1.5,-18))
-    _make_box("Pedra do caminho", Vector3(5,0.5,-5), Vector3(2,1,2), Color("687a75"))
+func _tree(p:Vector3) -> void:
+ var t := MeshInstance3D.new()
+ var cy := CylinderMesh.new()
+ cy.top_radius=0.2
+ cy.bottom_radius=0.36
+ cy.height=3.5
+ t.mesh=cy
+ t.position=p+Vector3(0,1.75,0)
+ t.material_override=_mat(Color("#68442f"))
+ add_child(t)
+ for j in range(3):
+  var c := MeshInstance3D.new()
+  var sp := SphereMesh.new()
+  sp.radius=1.45-float(j)*0.15
+  sp.height=2.2
+  c.mesh=sp
+  c.position=p+Vector3(0,3.0+float(j)*0.7,0)
+  c.material_override=_mat([Color("#326b50"),Color("#397c58"),Color("#488b60")][j])
+  add_child(c)
 
-func _make_floor() -> void:
-    var floor_body := StaticBody3D.new()
-    var collision := CollisionShape3D.new()
-    var floor_shape := BoxShape3D.new()
-    floor_shape.size = Vector3(100,1,100)
-    collision.shape = floor_shape
-    collision.position.y = -0.5
-    floor_body.add_child(collision)
-    add_child(floor_body)
-    _make_box("Vale de Aether", Vector3(0,-0.5,0), Vector3(100,1,100), Color("426d54"))
+func _cherry_tree(p:Vector3) -> void:
+ var trunk := MeshInstance3D.new()
+ var cy := CylinderMesh.new()
+ cy.top_radius=0.38
+ cy.bottom_radius=0.75
+ cy.height=7
+ trunk.mesh=cy
+ trunk.position=p+Vector3(0,3.5,0)
+ trunk.material_override=_mat(Color("#553b39"))
+ add_child(trunk)
+ for i in range(13):
+  var a:=TAU*float(i)/13.0
+  var branch:=MeshInstance3D.new()
+  var b:=CylinderMesh.new()
+  b.top_radius=0.12
+  b.bottom_radius=0.23
+  b.height=3.2
+  branch.mesh=b
+  branch.position=p+Vector3(cos(a)*1.3,5.7+sin(a*2.0)*0.8,sin(a)*1.3)
+  branch.rotation_degrees=Vector3(0,rad_to_deg(-a),-28)
+  branch.material_override=_mat(Color("#654444"))
+  add_child(branch)
+ for i in range(32):
+  var a:=randf()*TAU
+  var r:=randf_range(1.5,5.4)
+  var crown:=MeshInstance3D.new()
+  var sp:=SphereMesh.new()
+  sp.radius=randf_range(0.8,1.55)
+  sp.height=sp.radius*1.55
+  crown.mesh=sp
+  crown.position=p+Vector3(cos(a)*r,6.0+randf_range(-0.8,2.4),sin(a)*r)
+  crown.material_override=_mat([Color("#f4b6d2"),Color("#f8c7df"),Color("#eaa4c8")][i%3])
+  add_child(crown)
 
-func _make_box(label: String, pos: Vector3, size: Vector3, color: Color) -> MeshInstance3D:
-    var mesh := MeshInstance3D.new()
-    var box := BoxMesh.new()
-    box.size = size
-    mesh.mesh = box
-    mesh.position = pos
-    mesh.material_override = _mat(color, 0.9)
-    mesh.name = label
-    add_child(mesh)
-    return mesh
+func _castle() -> void:
+ var stone:=Color("#8798aa")
+ _box("Castelo central",Vector3(0,3,-29),Vector3(17,6,5),stone)
+ for x in [-7.0,-2.5,2.5,7.0]:
+  _box("Torre",Vector3(x,5.2,-29),Vector3(2.4,10,2.5),Color("#9eafc1"))
+  var roof:=MeshInstance3D.new()
+  var cone:=CylinderMesh.new()
+  cone.top_radius=0
+  cone.bottom_radius=1.55
+  cone.height=3.6
+  roof.mesh=cone
+  roof.position=Vector3(x,12,-29)
+  roof.material_override=_mat(Color("#526c9b"))
+  add_child(roof)
+ _box("Muralha esquerda",Vector3(-13,2,-20),Vector3(2,4,20),stone)
+ _box("Muralha direita",Vector3(13,2,-20),Vector3(2,4,20),stone)
 
-func _make_tree(pos: Vector3) -> void:
-    var trunk := MeshInstance3D.new()
-    var cyl := CylinderMesh.new()
-    cyl.top_radius = 0.22
-    cyl.bottom_radius = 0.42
-    cyl.height = 3.2
-    trunk.mesh = cyl
-    trunk.position = pos + Vector3(0,1.6,0)
-    trunk.material_override = _mat(Color("65452f"))
-    add_child(trunk)
-    for j in range(3):
-        var crown := MeshInstance3D.new()
-        var sphere := SphereMesh.new()
-        sphere.radius = 1.5 - j * 0.18
-        sphere.height = 2.6 - j * 0.25
-        crown.mesh = sphere
-        crown.position = pos + Vector3(0,3.3 + j*0.75,0)
-        crown.material_override = _mat([Color("1c5945"),Color("24684b"),Color("2d7654")][j],0.8)
-        add_child(crown)
+func _crystal(p:Vector3) -> void:
+ var c:=MeshInstance3D.new()
+ var prism:=PrismMesh.new()
+ prism.size=Vector3(1.6,3.8,1.3)
+ c.mesh=prism
+ c.position=p
+ c.rotation_degrees=Vector3(0,25,42)
+ c.material_override=_mat(Color("#75dfff"),0.2,true)
+ add_child(c)
+ var light:=OmniLight3D.new()
+ light.position=p
+ light.light_color=Color("#75dfff")
+ light.light_energy=3
+ light.omni_range=10
+ add_child(light)
 
-func _make_ruin(pos: Vector3) -> void:
-    for i in range(3):
-        var pillar := MeshInstance3D.new()
-        var box := BoxMesh.new()
-        box.size = Vector3(0.65,4.5,0.75)
-        pillar.mesh = box
-        pillar.position = pos + Vector3(i*2.0,2.25,0)
-        pillar.material_override = _mat(Color("87918c"))
-        add_child(pillar)
-    _make_box("Arco de ruína", pos + Vector3(2,4.25,0), Vector3(4.6,0.55,0.95), Color("a0a79d"))
-
-func _make_crystal(pos: Vector3) -> void:
-    var crystal := MeshInstance3D.new()
-    var prism := PrismMesh.new()
-    prism.size = Vector3(1.4,3.4,1.2)
-    crystal.mesh = prism
-    crystal.position = pos
-    crystal.rotation_degrees = Vector3(0,20,45)
-    crystal.material_override = _mat(Color("53dfff"),0.22, true)
-    add_child(crystal)
-    var glow := OmniLight3D.new()
-    glow.position = pos
-    glow.light_color = Color("48d9ff")
-    glow.light_energy = 2.8
-    glow.omni_range = 9
-    add_child(glow)
-
-func _mat(color: Color, rough := 0.72, emission := false) -> StandardMaterial3D:
-    var m := StandardMaterial3D.new()
-    m.albedo_color = color
-    m.roughness = rough
-    if emission:
-        m.emission_enabled = true
-        m.emission = color
-        m.emission_energy_multiplier = 1.8
-    return m
+func _mat(c:Color,r:=0.75,glow:=false) -> StandardMaterial3D:
+ var m:=StandardMaterial3D.new()
+ m.albedo_color=c
+ m.roughness=r
+ if glow:
+  m.emission_enabled=true
+  m.emission=c
+  m.emission_energy_multiplier=2.2
+ return m
 
 func _build_hero() -> void:
-    hero = CharacterBody3D.new()
-    hero.name = "Herói"
-    hero.position = Vector3(0,1,5)
-    var shape := CollisionShape3D.new()
-    var capsule := CapsuleShape3D.new()
-    capsule.radius = 0.42
-    capsule.height = 1.9
-    shape.shape = capsule
-    hero.add_child(shape)
-    var body := MeshInstance3D.new()
-    var body_mesh := CapsuleMesh.new()
-    body_mesh.radius = 0.43
-    body_mesh.height = 1.45
-    body.mesh = body_mesh
-    body.position.y = 0.95
-    body.material_override = _mat(Color("304e86"))
-    hero.add_child(body)
-    var head := MeshInstance3D.new()
-    var head_mesh := SphereMesh.new()
-    head_mesh.radius = 0.34
-    head.mesh = head_mesh
-    head.position = Vector3(0,1.95,0)
-    head.material_override = _mat(Color("f0c7a1"))
-    hero.add_child(head)
-    var hair := MeshInstance3D.new()
-    var hair_mesh := SphereMesh.new()
-    hair_mesh.radius = 0.36
-    hair_mesh.height = 0.45
-    hair.mesh = hair_mesh
-    hair.position = Vector3(0,2.13,0.04)
-    hair.material_override = _mat(Color("392a35"))
-    hero.add_child(hair)
-    var cape := MeshInstance3D.new()
-    var cape_mesh := BoxMesh.new()
-    cape_mesh.size = Vector3(0.9,1.15,0.12)
-    cape.mesh = cape_mesh
-    cape.position = Vector3(0,0.95,0.42)
-    cape.material_override = _mat(Color("8f334e"))
-    hero.add_child(cape)
-    add_child(hero)
+ hero=CharacterBody3D.new()
+ hero.name="Herói"
+ hero.position=Vector3(0,1,5)
+ var cs:=CollisionShape3D.new()
+ var cap:=CapsuleShape3D.new()
+ cap.radius=0.42
+ cap.height=1.9
+ cs.shape=cap
+ hero.add_child(cs)
+ _character_model(hero,Color("#263c68"),Color("#a73d55"),Color("#f0c6a4"))
+ add_child(hero)
+
+func _character_model(parent:Node3D,armor:Color,cape:Color,skin:Color) -> void:
+ var body:=MeshInstance3D.new()
+ var bm:=CapsuleMesh.new()
+ bm.radius=0.42
+ bm.height=1.45
+ body.mesh=bm
+ body.position.y=0.92
+ body.material_override=_mat(armor)
+ parent.add_child(body)
+ var head:=MeshInstance3D.new()
+ var hs:=SphereMesh.new()
+ hs.radius=0.31
+ head.mesh=hs
+ head.position=Vector3(0,1.86,0)
+ head.material_override=_mat(skin)
+ parent.add_child(head)
+ var mantle:=MeshInstance3D.new()
+ var bx:=BoxMesh.new()
+ bx.size=Vector3(0.88,1.2,0.13)
+ mantle.mesh=bx
+ mantle.position=Vector3(0,0.92,0.39)
+ mantle.material_override=_mat(cape)
+ parent.add_child(mantle)
+ var sword:=MeshInstance3D.new()
+ var blade:=BoxMesh.new()
+ blade.size=Vector3(0.12,1.45,0.12)
+ sword.mesh=blade
+ sword.position=Vector3(0.55,0.95,-0.08)
+ sword.rotation_degrees.z=-18
+ sword.material_override=_mat(Color("#d7e3ef"),0.25)
+ parent.add_child(sword)
 
 func _build_enemy() -> void:
-    enemy = CharacterBody3D.new()
-    enemy.name = "Guardião Corrompido"
-    enemy.position = Vector3(2.5,1,-8)
-    var shape := CollisionShape3D.new()
-    var capsule := CapsuleShape3D.new()
-    capsule.radius = 0.75
-    capsule.height = 2.3
-    shape.shape = capsule
-    enemy.add_child(shape)
-    var body := MeshInstance3D.new()
-    var mesh := CapsuleMesh.new()
-    mesh.radius = 0.78
-    mesh.height = 2.25
-    body.mesh = mesh
-    body.position.y = 1.1
-    body.material_override = _mat(Color("4d806c"))
-    enemy.add_child(body)
-    var eye_mat := _mat(Color("ff5b54"),0.25,true)
-    for x in [-0.27,0.27]:
-        var eye := MeshInstance3D.new()
-        var e := SphereMesh.new()
-        e.radius = 0.11
-        eye.mesh = e
-        eye.position = Vector3(x,1.55,-0.68)
-        eye.material_override = eye_mat
-        enemy.add_child(eye)
-    add_child(enemy)
+ enemy=CharacterBody3D.new()
+ enemy.position=Vector3(2,-0.0,-7)
+ var cs:=CollisionShape3D.new()
+ var cap:=CapsuleShape3D.new()
+ cap.radius=0.7
+ cap.height=2.2
+ cs.shape=cap
+ enemy.add_child(cs)
+ var body:=MeshInstance3D.new()
+ var bm:=CapsuleMesh.new()
+ bm.radius=0.72
+ bm.height=2.2
+ body.mesh=bm
+ body.position.y=1.1
+ body.material_override=_mat(Color("#456c63"))
+ enemy.add_child(body)
+ add_child(enemy)
 
 func _build_camera() -> void:
-    camera_pivot = Node3D.new()
-    add_child(camera_pivot)
-    camera = Camera3D.new()
-    camera.position = Vector3(0,4.5,8.5)
-    camera.rotation_degrees = Vector3(-19,0,0)
-    camera.current = true
-    camera.fov = 70
-    camera_pivot.add_child(camera)
+ cam_pivot=Node3D.new()
+ add_child(cam_pivot)
+ cam=Camera3D.new()
+ cam.position=Vector3(0,4.8,10)
+ cam.rotation_degrees=Vector3(-20,0,0)
+ cam.fov=66
+ cam.current=true
+ cam_pivot.add_child(cam)
+ cam_pivot.global_position=hero.global_position+Vector3(0,1.5,0)
 
 func _build_ui() -> void:
-    ui = CanvasLayer.new()
-    add_child(ui)
-    var root := Control.new()
-    root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-    root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-    ui.add_child(root)
+ ui=CanvasLayer.new()
+ add_child(ui)
+ lobby=Control.new()
+ lobby.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+ ui.add_child(lobby)
+ hud=Control.new()
+ hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+ hud.visible=false
+ ui.add_child(hud)
 
-    var hud := PanelContainer.new()
-    hud.position = Vector2(24,20)
-    hud.size = Vector2(350,130)
-    hud.add_theme_stylebox_override("panel",_panel_style(Color(0.035,0.07,0.10,0.86)))
-    root.add_child(hud)
-    var v := VBoxContainer.new()
-    v.add_theme_constant_override("separation",7)
-    hud.add_child(v)
-    class_label = Label.new()
-    class_label.add_theme_font_size_override("font_size",24)
-    class_label.text = "LENDAS DE AETHER  •  GUERREIRO"
-    v.add_child(class_label)
-    hp_bar = ProgressBar.new()
-    hp_bar.max_value = 100
-    hp_bar.value = hp
-    hp_bar.custom_minimum_size.y = 24
-    hp_bar.show_percentage = false
-    hp_bar.add_theme_stylebox_override("fill",_panel_style(Color("c84956")))
-    v.add_child(hp_bar)
-    status_label = Label.new()
-    status_label.add_theme_font_size_override("font_size",17)
-    status_label.text = "Nível 1  •  XP 0/100  •  Poções 3"
-    v.add_child(status_label)
+func _show_title() -> void:
+ _clear(lobby)
+ var shade:=ColorRect.new()
+ shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+ shade.color=Color(0.025,0.035,0.08,0.40)
+ lobby.add_child(shade)
+ var title:=Label.new()
+ title.text="LENDAS DE AETHER"
+ title.set_anchors_preset(Control.PRESET_CENTER_TOP)
+ title.position=Vector2(-330,36)
+ title.size=Vector2(660,110)
+ title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+ title.add_theme_font_size_override("font_size",58)
+ title.add_theme_color_override("font_color",Color("#fff1d6"))
+ title.add_theme_color_override("font_shadow_color",Color("#172c5b"))
+ title.add_theme_constant_override("shadow_offset_x",4)
+ title.add_theme_constant_override("shadow_offset_y",5)
+ lobby.add_child(title)
+ var subtitle:=Label.new()
+ subtitle.text="AS LENDAS DESPERTAM SOB AS FLORES DE AETHER"
+ subtitle.set_anchors_preset(Control.PRESET_CENTER_TOP)
+ subtitle.position=Vector2(-380,142)
+ subtitle.size=Vector2(760,45)
+ subtitle.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+ subtitle.add_theme_font_size_override("font_size",20)
+ subtitle.add_theme_color_override("font_color",Color("#ffe4bd"))
+ lobby.add_child(subtitle)
+ var play:=_ornate_button(lobby,"INICIAR JORNADA",Vector2(-190,-85),Vector2(380,86),Color("#b9853f"))
+ play.set_anchors_preset(Control.PRESET_CENTER)
+ play.pressed.connect(_show_lobby)
+ var footer:=Label.new()
+ footer.text="UM MUNDO DE MAGIA • CORAGEM • DESTINO"
+ footer.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+ footer.position=Vector2(-300,-52)
+ footer.size=Vector2(600,32)
+ footer.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+ footer.add_theme_font_size_override("font_size",15)
+ footer.add_theme_color_override("font_color",Color("#f6d9aa"))
+ lobby.add_child(footer)
 
-    var objective := Label.new()
-    objective.text = "MISSÃO  •  Encontre o Cristal de Aether"
-    objective.position = Vector2(390,30)
-    objective.size = Vector2(500,44)
-    objective.add_theme_font_size_override("font_size",22)
-    objective.add_theme_color_override("font_color",Color("fff0c7"))
-    root.add_child(objective)
+func _show_lobby() -> void:
+ _clear(lobby)
+ var shade:=ColorRect.new()
+ shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+ shade.color=Color(0.015,0.025,0.07,0.76)
+ lobby.add_child(shade)
+ var heading:=Label.new()
+ heading.text="ESCOLHA SUA CLASSE"
+ heading.set_anchors_preset(Control.PRESET_CENTER_TOP)
+ heading.position=Vector2(-390,18)
+ heading.size=Vector2(780,72)
+ heading.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+ heading.add_theme_font_size_override("font_size",42)
+ heading.add_theme_color_override("font_color",Color("#fff0d5"))
+ lobby.add_child(heading)
+ var hint:=Label.new()
+ hint.text="Cada herói trilha um destino diferente."
+ hint.set_anchors_preset(Control.PRESET_CENTER_TOP)
+ hint.position=Vector2(-300,88)
+ hint.size=Vector2(600,34)
+ hint.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+ hint.add_theme_font_size_override("font_size",17)
+ hint.add_theme_color_override("font_color",Color("#e5d6ee"))
+ lobby.add_child(hint)
+ var row:=HBoxContainer.new()
+ row.set_anchors_preset(Control.PRESET_CENTER)
+ row.position=Vector2(-555,-55)
+ row.size=Vector2(1110,360)
+ row.add_theme_constant_override("separation",22)
+ lobby.add_child(row)
+ for n in ["Guerreiro","Mago","Assassino"]:
+  var card:=PanelContainer.new()
+  card.custom_minimum_size=Vector2(355,345)
+  card.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+  card.add_theme_stylebox_override("panel",_panel_style(Color(0.045,0.06,0.12,0.96),CLASSES[n].accent))
+  row.add_child(card)
+  var col:=VBoxContainer.new()
+  col.add_theme_constant_override("separation",10)
+  card.add_child(col)
+  var sigil:=Label.new()
+  sigil.text={"Guerreiro":"⚔","Mago":"✦","Assassino":"✧"}[n]
+  sigil.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+  sigil.add_theme_font_size_override("font_size",65)
+  sigil.add_theme_color_override("font_color",CLASSES[n].accent)
+  col.add_child(sigil)
+  var name:=Label.new()
+  name.text=n.to_upper()
+  name.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+  name.add_theme_font_size_override("font_size",28)
+  name.add_theme_color_override("font_color",Color("#fff0d5"))
+  col.add_child(name)
+  var desc:=Label.new()
+  desc.text=CLASSES[n].desc
+  desc.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+  desc.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+  desc.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+  desc.custom_minimum_size.y=82
+  desc.add_theme_font_size_override("font_size",16)
+  desc.add_theme_color_override("font_color",Color("#e4e1ec"))
+  col.add_child(desc)
+  var choose:=_ornate_button(card,"ESCOLHER",Vector2.ZERO,Vector2(280,58),CLASSES[n].accent)
+  choose.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+  choose.pressed.connect(func(): _select_class(n))
+ var back:=_ornate_button(lobby,"VOLTAR",Vector2(26,22),Vector2(150,52),Color("#687b9e"))
+ back.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+ back.pressed.connect(_show_title)
 
-    var move_hint := Label.new()
-    move_hint.text = "DESLIZE O POLEGAR PARA ANDAR"
-    move_hint.position = Vector2(32,620)
-    move_hint.add_theme_font_size_override("font_size",15)
-    move_hint.add_theme_color_override("font_color",Color("e7f3ff"))
-    root.add_child(move_hint)
+func _select_class(n:String) -> void:
+ selected_class=n
+ _start_game()
 
-    attack_button = _make_button(root,"ATACAR",Vector2(-250,-170),Vector2(190,105),Color("a94450"))
-    attack_button.pressed.connect(_attack)
-    skill_button = _make_button(root,"HABILIDADE",Vector2(-250,-290),Vector2(190,105),Color("397da8"))
-    skill_button.pressed.connect(_skill)
-    var potion := _make_button(root,"POÇÃO  +35",Vector2(-465,-65),Vector2(155,78),Color("367d64"))
-    potion.pressed.connect(_use_potion)
-    var classes := _make_button(root,"CLASSES",Vector2(-170,24),Vector2(145,64),Color("65518c"))
-    classes.pressed.connect(_show_class_select)
-    for b in [attack_button,skill_button,potion,classes]:
-        b.add_theme_font_size_override("font_size",22)
+func _start_game() -> void:
+ in_game=true
+ lobby.visible=false
+ hud.visible=true
+ _build_hud()
+ hero.global_position=Vector3(0,1,5)
+ enemy_hp=100
+ enemy_alive=true
+ if not is_instance_valid(enemy): _build_enemy()
+ else: enemy.global_position=Vector3(2,0,-7)
+ _notify("Missão: derrote o Guardião e alcance o Cristal de Aether.")
 
-func _make_button(parent: Control, label: String, offset: Vector2, size: Vector2, color: Color) -> Button:
-    var b := Button.new()
-    b.text = label
-    b.size = size
-    b.position = Vector2(0,0)
-    b.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-    b.offset_left = offset.x
-    b.offset_top = offset.y
-    b.offset_right = offset.x + size.x
-    b.offset_bottom = offset.y + size.y
-    b.add_theme_stylebox_override("normal",_panel_style(color))
-    b.add_theme_stylebox_override("hover",_panel_style(color.lightened(0.15)))
-    b.add_theme_stylebox_override("pressed",_panel_style(color.darkened(0.2)))
-    b.add_theme_color_override("font_color",Color.WHITE)
-    b.add_theme_color_override("font_hover_color",Color.WHITE)
-    parent.add_child(b)
-    return b
+func _build_hud() -> void:
+ _clear(hud)
+ var top:=PanelContainer.new()
+ top.position=Vector2(18,14)
+ top.size=Vector2(330,105)
+ top.add_theme_stylebox_override("panel",_panel_style(DARK,GOLD))
+ hud.add_child(top)
+ var v:=VBoxContainer.new()
+ v.add_theme_constant_override("separation",4)
+ top.add_child(v)
+ class_label=Label.new()
+ class_label.text="✦ "+selected_class.to_upper()+"  •  NÍVEL "+str(level)
+ class_label.add_theme_font_size_override("font_size",19)
+ class_label.add_theme_color_override("font_color",Color("#fff0d4"))
+ v.add_child(class_label)
+ hp_bar=ProgressBar.new()
+ hp_bar.max_value=100
+ hp_bar.value=hp
+ hp_bar.custom_minimum_size.y=18
+ hp_bar.show_percentage=false
+ hp_bar.add_theme_stylebox_override("fill",_flat(Color("#d64c64")))
+ v.add_child(hp_bar)
+ info_label=Label.new()
+ info_label.add_theme_font_size_override("font_size",14)
+ info_label.add_theme_color_override("font_color",Color("#f4dfbd"))
+ v.add_child(info_label)
+ var mission:=Label.new()
+ mission.text="MISSÃO  •  ENCONTRE O CRISTAL DE AETHER"
+ mission.set_anchors_preset(Control.PRESET_CENTER_TOP)
+ mission.position=Vector2(-300,18)
+ mission.size=Vector2(600,38)
+ mission.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+ mission.add_theme_font_size_override("font_size",18)
+ mission.add_theme_color_override("font_color",Color("#fff0cf"))
+ hud.add_child(mission)
+ var attack:=_ornate_button(hud,"ATACAR",Vector2(-155,-110),Vector2(135,76),Color("#a63f52"))
+ attack.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+ attack.pressed.connect(_attack)
+ var skill:=_ornate_button(hud,CLASSES[selected_class].skill.to_upper(),Vector2(-310,-195),Vector2(145,68),CLASSES[selected_class].accent)
+ skill.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+ skill.pressed.connect(_skill)
+ var potion:=_ornate_button(hud,"POÇÃO",Vector2(-155,-198),Vector2(135,68),Color("#39876c"))
+ potion.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+ potion.pressed.connect(_potion)
+ var pad:=Label.new()
+ pad.text="◉"
+ pad.position=Vector2(50,-190)
+ pad.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+ pad.size=Vector2(150,150)
+ pad.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+ pad.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+ pad.add_theme_font_size_override("font_size",74)
+ pad.add_theme_color_override("font_color",Color(0.9,0.93,1,0.28))
+ hud.add_child(pad)
+ move_pad=pad
+ var help:=Label.new()
+ help.text="TOQUE E ARRASTE AQUI PARA ANDAR"
+ help.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+ help.position=Vector2(24,-24)
+ help.size=Vector2(330,22)
+ help.add_theme_font_size_override("font_size",12)
+ help.add_theme_color_override("font_color",Color("#f7e9d5"))
+ hud.add_child(help)
 
-func _make_move_button(parent: Control, label: String, offset: Vector2) -> Button:
-    var b := Button.new()
-    b.text = label
-    b.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-    b.offset_left = offset.x
-    b.offset_top = offset.y
-    b.offset_right = offset.x + 82
-    b.offset_bottom = offset.y + 82
-    b.add_theme_font_size_override("font_size",32)
-    b.add_theme_stylebox_override("normal",_panel_style(Color(0.08,0.15,0.22,0.88)))
-    b.add_theme_stylebox_override("pressed",_panel_style(Color("527e9f")))
-    b.add_theme_color_override("font_color",Color.WHITE)
-    parent.add_child(b)
-    return b
+func _ornate_button(parent:Control,txt:String,pos:Vector2,sz:Vector2,accent:Color)->Button:
+ var b:=Button.new()
+ b.text=txt
+ b.position=pos
+ b.size=sz
+ b.add_theme_font_size_override("font_size",22)
+ b.add_theme_color_override("font_color",Color("#fff3dc"))
+ b.add_theme_stylebox_override("normal",_panel_style(Color(0.10,0.10,0.17,0.96),accent))
+ b.add_theme_stylebox_override("hover",_panel_style(Color(0.18,0.15,0.19,0.98),accent.lightened(0.15)))
+ b.add_theme_stylebox_override("pressed",_panel_style(Color(0.22,0.13,0.14,1),accent.darkened(0.15)))
+ parent.add_child(b)
+ return b
 
-func _panel_style(color: Color) -> StyleBoxFlat:
-    var s := StyleBoxFlat.new()
-    s.bg_color = color
-    s.corner_radius_top_left = 18
-    s.corner_radius_top_right = 18
-    s.corner_radius_bottom_left = 18
-    s.corner_radius_bottom_right = 18
-    s.border_width_left = 2
-    s.border_width_right = 2
-    s.border_width_top = 2
-    s.border_width_bottom = 2
-    s.border_color = Color(0.8,0.88,1,0.45)
-    return s
+func _panel_style(c:Color,edge:Color)->StyleBoxFlat:
+ var s:=StyleBoxFlat.new()
+ s.bg_color=c
+ s.border_color=edge
+ s.set_border_width_all(3)
+ s.set_corner_radius_all(15)
+ s.set_content_margin_all(12)
+ return s
 
-func _show_class_select() -> void:
-    if class_panel:
-        class_panel.queue_free()
-    class_panel = PanelContainer.new()
-    class_panel.set_anchors_preset(Control.PRESET_CENTER)
-    class_panel.position = Vector2(-310,-185)
-    class_panel.size = Vector2(620,370)
-    class_panel.add_theme_stylebox_override("panel",_panel_style(Color(0.035,0.06,0.11,0.96)))
-    ui.add_child(class_panel)
-    var col := VBoxContainer.new()
-    col.add_theme_constant_override("separation",15)
-    class_panel.add_child(col)
-    var title := Label.new()
-    title.text = "ESCOLHA SUA CLASSE"
-    title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    title.add_theme_font_size_override("font_size",30)
-    col.add_child(title)
-    var sub := Label.new()
-    sub.text = "Cada herói possui um estilo de combate único."
-    sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    sub.add_theme_font_size_override("font_size",17)
-    col.add_child(sub)
-    for name in ["Guerreiro","Mago","Arqueiro"]:
-        var b := Button.new()
-        b.text = name + "   •   " + class_data[name].skill
-        b.custom_minimum_size = Vector2(560,72)
-        b.add_theme_font_size_override("font_size",23)
-        b.add_theme_stylebox_override("normal",_panel_style(class_data[name].color.darkened(0.55)))
-        col.add_child(b)
-        b.pressed.connect(func(): _choose_class(name))
+func _clear(node:Node)->void:
+ for child in node.get_children(): child.queue_free()
 
-func _choose_class(name: String) -> void:
-    chosen_class = name
-    class_label.text = "LENDAS DE AETHER  •  " + name.to_upper()
-    skill_button.text = class_data[name].skill.to_upper()
-    if class_panel:
-        class_panel.queue_free()
-        class_panel = null
-    _notify(name + " escolhido! Explore o vale e derrote o Guardião.")
+func _attack()->void:
+ if not enemy_alive: _notify("O Guardião caiu. Siga até o Cristal brilhante."); return
+ if hero.global_position.distance_to(enemy.global_position)>4.5: _notify("Aproxime-se do Guardião para atacar."); return
+ _damage(30)
 
-func _attack() -> void:
-    if not enemy_alive:
-        _notify("O caminho está livre. Encontre o cristal azul ao norte.")
-        return
-    if hero.global_position.distance_to(enemy.global_position) > 4.2:
-        _notify("Chegue mais perto do Guardião!")
-        return
-    _damage_enemy(30)
+func _skill()->void:
+ if not enemy_alive: _notify("O caminho até o Cristal está livre."); return
+ if hero.global_position.distance_to(enemy.global_position)>9.0: _notify("Chegue mais perto para lançar a habilidade."); return
+ _damage(int(CLASSES[selected_class].damage))
+ _notify(CLASSES[selected_class].skill+"!")
 
-func _skill() -> void:
-    if not enemy_alive:
-        _notify("Habilidade pronta. O Cristal está ao norte!")
-        return
-    if hero.global_position.distance_to(enemy.global_position) > 8.0:
-        _notify("Aproxime-se do inimigo para usar a habilidade.")
-        return
-    _damage_enemy(int(class_data[chosen_class].damage))
-    _notify(class_data[chosen_class].skill + "!")
+func _damage(value:int)->void:
+ enemy_hp=maxi(0,enemy_hp-value)
+ if enemy_hp==0:
+  enemy_alive=false
+  if is_instance_valid(enemy): enemy.queue_free()
+  xp+=100
+  level+=1
+  _notify("GUARDIÃO DERROTADO! Vá até o Cristal de Aether.")
+ else: _notify("Acerto! Energia do Guardião: "+str(enemy_hp)+"/100")
 
-func _damage_enemy(amount: int) -> void:
-    enemy_hp = maxi(0,enemy_hp-amount)
-    if enemy_hp == 0:
-        enemy_alive = false
-        enemy.queue_free()
-        xp += 100
-        level += 1
-        _notify("Guardião derrotado! Nível 2 alcançado. Vá ao Cristal de Aether.")
-    else:
-        _notify("Acerto! O Guardião perdeu " + str(amount) + " de energia.")
+func _potion()->void:
+ if potions<=0: _notify("Você não tem poções."); return
+ if hp>=100: _notify("Sua vida está cheia."); return
+ potions-=1
+ hp=mini(100,hp+35)
+ _notify("Poção usada: +35 de vida.")
 
-func _use_potion() -> void:
-    if potions <= 0:
-        _notify("Você não tem mais poções.")
-        return
-    if hp >= 100:
-        _notify("Sua vida já está cheia.")
-        return
-    potions -= 1
-    hp = mini(100,hp+35)
-    _notify("Poção utilizada: +35 de vida.")
+func _notify(msg:String)->void:
+ if info_label:
+  info_label.text=msg
+  notice_timer=4.0
 
-func _update_hud() -> void:
-    if hp_bar:
-        hp_bar.value = hp
-    if status_label:
-        status_label.text = "Nível " + str(level) + "  •  XP " + str(xp) + "/100  •  Poções " + str(potions)
+func _refresh_hud()->void:
+ if hp_bar: hp_bar.value=hp
+ if info_label and notice_timer<=0: info_label.text="Nível "+str(level)+" • XP "+str(xp)+"/100 • Poções "+str(potions)
+ if class_label: class_label.text="✦ "+selected_class.to_upper()+" • NÍVEL "+str(level)
 
-func _notify(message: String) -> void:
-    if status_label:
-        status_label.text = message
+func _input(event:InputEvent)->void:
+ if not in_game: return
+ var size:=get_viewport().get_visible_rect().size
+ if event is InputEventScreenTouch:
+  if event.pressed:
+   if event.position.x < size.x*0.42 and event.position.y > size.y*0.38:
+    move_touch=event.index
+    _update_joystick(event.position)
+   else:
+    look_touch=event.index
+    last_look=event.position
+  else:
+   if event.index==move_touch: move_touch=-1; joystick=Vector2.ZERO
+   if event.index==look_touch: look_touch=-1
+ elif event is InputEventScreenDrag:
+  if event.index==move_touch: _update_joystick(event.position)
+  elif event.index==look_touch:
+   var delta:=event.position-last_look
+   cam_pivot.rotate_y(-delta.x*0.006)
+   cam.rotation.x=clamp(cam.rotation.x-delta.y*0.003,-0.55,0.12)
+   last_look=event.position
 
-func _input(event: InputEvent) -> void:
-    if event is InputEventScreenTouch:
-        if event.pressed:
-            last_touch = event.position
-            touch_look = event.position.x > get_viewport().get_visible_rect().size.x * 0.48 and event.position.y < 540
-        else:
-            touch_look = false
-    elif event is InputEventScreenDrag:
-        if touch_look and is_instance_valid(camera_pivot):
-            camera_pivot.rotate_y(-event.relative.x * 0.006)
-            camera.rotation.x = clamp(camera.rotation.x - event.relative.y * 0.003,-0.45,0.15)
+func _update_joystick(pos:Vector2)->void:
+ var size:=get_viewport().get_visible_rect().size
+ var center:=Vector2(size.x*0.19,size.y*0.78)
+ joystick=((pos-center)/Vector2(95,95)).limit_length(1.0)
