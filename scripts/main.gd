@@ -43,6 +43,17 @@ var enemy_visual: Node3D
 var elyra_visual: Node3D
 var hero_action_timer := 0.0
 var terrain_noise: FastNoiseLite
+var enemy_is_boss := false
+var enemy_hp_max := 100
+var skill_cooldown := 0.0
+var gold := 0
+var aether_shards := 0
+var weapon_power := 0
+var armor_rating := 0
+var bag_panel: PanelContainer
+var bag_summary: Label
+var enemy_hp_bar: ProgressBar
+var enemy_name_label: Label
 
 func _ready() -> void:
  _create_detail_texture()
@@ -56,6 +67,8 @@ func _ready() -> void:
  _show_title()
 
 func _process(delta: float) -> void:
+ if skill_cooldown>0.0:
+  skill_cooldown=maxf(0.0,skill_cooldown-delta)
  if is_instance_valid(cam_pivot) and is_instance_valid(hero):
   if in_game: cam_pivot.global_position = hero.global_position + Vector3(0,1.5,0)
  if notice_timer > 0:
@@ -110,12 +123,14 @@ func _physics_process(delta: float) -> void:
   if distance<1.8:
    enemy_attack_timer-=delta
    if enemy_attack_timer<=0:
-    hp=maxi(0,hp-8)
-    enemy_attack_timer=1.35
+    var incoming:=15 if enemy_is_boss else 8
+    hp=maxi(0,hp-maxi(2,incoming-armor_rating))
+    enemy_attack_timer=1.35 if not enemy_is_boss else 1.0
     if hp<=0:
      hp=100
+     gold=maxi(0,gold-20)
      hero.global_position=Vector3(0,-0.05,5)
-     _notify("Elyra salvou você. Retorne ao acampamento.")
+     _notify("Elyra resgatou você. Você perdeu 20 moedas.")
 
 func _build_world() -> void:
  var world := WorldEnvironment.new()
@@ -165,6 +180,9 @@ func _build_world() -> void:
   if absf(p.x)>4.5 or absf(p.z)>5.0:
    _grass_clump(p)
  _castle()
+ _build_village()
+ _build_cave()
+ _build_ancient_ruins()
  _cherry_tree(Vector3(8,0,-13))
  _crystal(Vector3(-1,1.4,-17))
  for i in range(12):
@@ -375,6 +393,97 @@ func _castle() -> void:
   _box("Muralha lateral", Vector3(side*13.0,2.6+_terrain_height(terrain_noise,side*13.0,-20),-20), Vector3(2.1,5.2,21), stone)
   for merlon in range(7):
    _box("Ameia da muralha", Vector3(side*13.0,5.5+_terrain_height(terrain_noise,side*13.0,-28+float(merlon)*2.4),-28+float(merlon)*2.4), Vector3(2.3,0.75,0.9), pale_stone)
+
+func _build_village() -> void:
+ # Aldeia de Brumafria: praça, casas, poço e lampiões.
+ _box("Estrada da aldeia",Vector3(17.0,0.035,13.0),Vector3(32.0,0.16,3.8),Color("#75694f"))
+ var plaza_y:=_terrain_height(terrain_noise,25.0,16.0)
+ _box("Praça de Brumafria",Vector3(25.0,plaza_y+0.08,16.0),Vector3(15.0,0.18,13.0),Color("#9a8d75"))
+ var house_points:Array[Vector3]=[Vector3(20,0,8),Vector3(30,0,8),Vector3(19,0,23),Vector3(31,0,23),Vector3(25,0,2)]
+ for i in range(house_points.size()):
+  var p:=house_points[i]
+  p.y=_terrain_height(terrain_noise,p.x,p.z)
+  var width:=4.2 if i!=4 else 5.5
+  var height:=3.2 if i!=4 else 4.0
+  var wall:=Color("#9a8064") if i%2==0 else Color("#7e786d")
+  _box("Casa de Brumafria",p+Vector3(0,height*0.5,0),Vector3(width,height,3.8),wall)
+  var roof:=MeshInstance3D.new()
+  var roof_mesh:=PrismMesh.new()
+  roof_mesh.size=Vector3(width+0.8,2.3,4.4)
+  roof.mesh=roof_mesh
+  roof.position=p+Vector3(0,height+0.85,0)
+  roof.material_override=_mat(Color("#493b39"),0.92)
+  add_child(roof)
+  _box("Porta de madeira",p+Vector3(0,1.05,-1.94),Vector3(0.95,2.1,0.14),Color("#493326"))
+  _box("Janela iluminada",p+Vector3(-1.25,2.0,-1.98),Vector3(0.75,0.78,0.12),Color("#f5c879"))
+  _box("Janela iluminada",p+Vector3(1.25,2.0,-1.98),Vector3(0.75,0.78,0.12),Color("#f5c879"))
+  if i==4:
+   _box("Placa da estalagem",p+Vector3(0,2.75,-2.08),Vector3(2.0,0.55,0.16),Color("#c59a5a"))
+ var well_y:=_terrain_height(terrain_noise,25.0,16.0)
+ var well:=MeshInstance3D.new()
+ var well_mesh:=CylinderMesh.new()
+ well_mesh.top_radius=1.05
+ well_mesh.bottom_radius=1.15
+ well_mesh.height=1.1
+ well.mesh=well_mesh
+ well.position=Vector3(25.0,well_y+0.55,16.0)
+ well.material_override=_mat(Color("#7b8183"),0.9)
+ add_child(well)
+ var water:=MeshInstance3D.new()
+ var water_mesh:=CylinderMesh.new()
+ water_mesh.top_radius=0.82
+ water_mesh.bottom_radius=0.82
+ water_mesh.height=0.06
+ water.mesh=water_mesh
+ water.position=Vector3(25.0,well_y+0.9,16.0)
+ water.material_override=_mat(Color("#62b8d1"),0.2,true)
+ add_child(water)
+ for p in [Vector3(17,0,15),Vector3(33,0,15),Vector3(25,0,27)]:
+  p.y=_terrain_height(terrain_noise,p.x,p.z)
+  var lamp:=OmniLight3D.new()
+  lamp.position=p+Vector3(0,3.0,0)
+  lamp.light_color=Color("#ffc77c")
+  lamp.light_energy=1.1
+  lamp.omni_range=7.0
+  add_child(lamp)
+  _box("Poste de lampião",p+Vector3(0,1.45,0),Vector3(0.16,2.9,0.16),Color("#493a2d"))
+  _add_sphere(self,p+Vector3(0,2.95,0),0.22,Color("#ffd08a"))
+
+func _build_cave() -> void:
+ # Gruta dos Ecos, cenário da missão principal.
+ var p:=Vector3(-34.0,0,-13.0)
+ p.y=_terrain_height(terrain_noise,p.x,p.z)
+ _box("Maciço de rocha da gruta",p+Vector3(0,2.8,0),Vector3(11.0,6.0,3.0),Color("#343943"))
+ _box("Entrada sombria da gruta",p+Vector3(0,1.7,-1.58),Vector3(4.4,3.7,0.18),Color("#080e19"))
+ for side in [-1.0,1.0]:
+  var pillar:=MeshInstance3D.new()
+  var pm:=CylinderMesh.new()
+  pm.top_radius=0.45
+  pm.bottom_radius=0.82
+  pm.height=4.2
+  pillar.mesh=pm
+  pillar.position=p+Vector3(side*2.5,2.1,-1.75)
+  pillar.material_override=_mat(Color("#68717b"),0.95)
+  add_child(pillar)
+  _box("Runas da gruta",p+Vector3(side*2.5,2.2,-1.9),Vector3(0.2,1.2,0.08),Color("#75dfff"))
+
+func _build_ancient_ruins() -> void:
+ var center:=Vector3(-27.0,0,25.0)
+ center.y=_terrain_height(terrain_noise,center.x,center.z)
+ _box("Pátio das ruínas",center+Vector3(0,0.08,0),Vector3(13.0,0.16,11.0),Color("#77796d"))
+ for i in range(6):
+  var angle:=TAU*float(i)/6.0
+  var pillar:=MeshInstance3D.new()
+  var pm:=CylinderMesh.new()
+  pm.top_radius=0.32
+  pm.bottom_radius=0.52
+  pm.height=4.4
+  pillar.mesh=pm
+  pillar.position=center+Vector3(cos(angle)*5.0,2.2,sin(angle)*4.0)
+  pillar.rotation.z=randf_range(-0.08,0.08)
+  pillar.material_override=_mat(Color("#858a8a"),0.96)
+  add_child(pillar)
+  _box("Topo quebrado da coluna",pillar.position+Vector3(0,2.1,0),Vector3(1.2,0.32,1.2),Color("#a1a39a"))
 
 func _crystal(p:Vector3) -> void:
  var c:=MeshInstance3D.new()
@@ -727,15 +836,26 @@ func _start_game() -> void:
  in_game=true
  lobby.visible=false
  hud.visible=true
- _build_hud()
- hero.global_position=Vector3(0,-0.05,5)
+ hp=100
+ xp=0
+ level=1
+ potions=4
+ gold=0
+ aether_shards=0
+ weapon_power=0
+ armor_rating=0
  defeated_count=0
  enemy_hp=100
+ enemy_hp_max=100
  enemy_alive=true
+ enemy_is_boss=false
  quest_complete=false
- if not is_instance_valid(enemy): _build_enemy()
- else: enemy.global_position=Vector3(2,-0.05,-7)
- _notify("Elyra: derrote as cinco criaturas que corrompem o bosque.")
+ skill_cooldown=0.0
+ _apply_class_appearance()
+ _build_hud()
+ hero.global_position=Vector3(0,-0.05,5)
+ _build_enemy()
+ _notify("Elyra: vença cinco sentinelas e derrote o Guardião da Gruta dos Ecos.")
 
 func _build_hud() -> void:
  _clear(hud)
@@ -841,65 +961,89 @@ func _attack()->void:
  _damage(30)
 
 func _skill()->void:
+ if skill_cooldown>0.0:
+  _notify("Habilidade recarregando: "+str(int(ceil(skill_cooldown)))+"s.")
+  return
  if not enemy_alive: _notify("O caminho até o Cristal está livre."); return
  if hero.global_position.distance_to(enemy.global_position)>9.0: _notify("Chegue mais perto para lançar a habilidade."); return
- hero_action_timer = 0.95
- _play_character_animation(hero_visual, "shoot" if selected_class == "Mago" else "sword_slash")
+ hero_action_timer=0.95
+ skill_cooldown=5.0
+ _play_character_animation(hero_visual,"shoot" if selected_class=="Mago" else "sword_slash")
  _damage(int(CLASSES[selected_class].damage))
- _notify(CLASSES[selected_class].skill+"!")
+ _notify(CLASSES[selected_class].skill+"! Recarrega em 5 segundos.")
 
 func _damage(value:int)->void:
- enemy_hp=maxi(0,enemy_hp-value)
+ enemy_hp=maxi(0,enemy_hp-maxi(1,value+weapon_power))
  if enemy_hp==0:
   enemy_alive=false
-  defeated_count+=1
-  xp+=20
-  if xp>=100:
+  if is_instance_valid(enemy):
+   enemy.queue_free()
+  xp+=35 if not enemy_is_boss else 180
+  gold+=18 if not enemy_is_boss else 320
+  if not enemy_is_boss:
+   defeated_count+=1
+   if defeated_count<5:
+    _spawn_next_creature()
+    _notify("Sentinela derrotada! "+str(defeated_count)+"/5. Continue pela floresta.")
+   else:
+    _spawn_next_creature()
+    _notify("As cinco sentinelas caíram. O Guardião despertou na Gruta dos Ecos!")
+  else:
+   quest_complete=true
+   aether_shards+=3
+   potions+=2
+   _notify("GUARDIÃO DERROTADO! Você recebeu 3 Fragmentos de Aether e 320 moedas. Volte a Elyra.")
+  while xp>=100:
    xp-=100
    level+=1
    hp=mini(100,hp+20)
-  if is_instance_valid(enemy): enemy.queue_free()
-  if defeated_count<5:
-   _spawn_next_creature()
-   _notify("Criatura derrotada! "+str(defeated_count)+"/5. Outra criatura surgiu no bosque.")
-  else:
-   quest_complete=true
-   _notify("AS CINCO CRIATURAS FORAM DERROTADAS! Volte e fale com Elyra.")
- else: _notify("Acerto! Energia do inimigo: "+str(enemy_hp)+"/100")
+   gold+=25
+  enemy_is_boss=false
+ else:
+  _notify("Acerto! Energia do inimigo: "+str(enemy_hp)+"/"+str(enemy_hp_max))
 
 func _spawn_next_creature()->void:
- var spots: Array[Vector3]=[Vector3(-7,-0.05,-10),Vector3(7,-0.05,-14),Vector3(-9,-0.05,-22),Vector3(8,-0.05,-25)]
- var p:Vector3=spots[(defeated_count-1)%spots.size()]
  enemy=CharacterBody3D.new()
- enemy.name="Criatura Corrompida "+str(defeated_count+1)
- enemy.position=p
+ enemy_alive=true
+ enemy_is_boss=defeated_count>=5
+ var spawn:Vector3
+ if enemy_is_boss:
+  spawn=Vector3(-34.0,_terrain_height(terrain_noise,-34.0,-13.0),-13.0)
+  enemy.name="Guardião da Gruta dos Ecos"
+  enemy_hp_max=420
+ else:
+  var spots:Array[Vector2]=[Vector2(-7,-10),Vector2(7,-14),Vector2(-9,-22),Vector2(8,-25),Vector2(-18,8)]
+  var p:Vector2=spots[(defeated_count-1)%spots.size()]
+  spawn=Vector3(p.x,_terrain_height(terrain_noise,p.x,p.y),p.y)
+  enemy.name="Sentinela Corrompida "+str(defeated_count+1)
+  enemy_hp_max=100+defeated_count*22
+ enemy.position=spawn
  var cs:=CollisionShape3D.new()
  var cap:=CapsuleShape3D.new()
- cap.radius=0.62
- cap.height=2.0
+ cap.radius=0.72 if enemy_is_boss else 0.62
+ cap.height=2.4 if enemy_is_boss else 2.0
  cs.shape=cap
- cs.position.y=1.0
+ cs.position.y=1.2 if enemy_is_boss else 1.0
  enemy.add_child(cs)
- var packed := load("res://assets/characters/zombie.glb") as PackedScene
+ var packed:=load("res://assets/characters/zombie.glb") as PackedScene
  if packed:
-  enemy_visual = packed.instantiate() as Node3D
-  enemy_visual.name = "Criatura Corrompida 3D"
-  enemy_visual.scale = Vector3(0.9, 0.9, 0.9)
+  enemy_visual=packed.instantiate() as Node3D
+  enemy_visual.name="Modelo 3D - "+enemy.name
+  enemy_visual.scale=Vector3(1.55,1.55,1.55) if enemy_is_boss else Vector3(0.9,0.9,0.9)
   enemy.add_child(enemy_visual)
-  _play_character_animation(enemy_visual, "idle")
+  _play_character_animation(enemy_visual,"idle")
  else:
   var body:=MeshInstance3D.new()
   var mesh:=CapsuleMesh.new()
-  mesh.radius=0.62
-  mesh.height=2.0
+  mesh.radius=0.72 if enemy_is_boss else 0.62
+  mesh.height=2.4 if enemy_is_boss else 2.0
   body.mesh=mesh
-  body.position.y=1.0
-  body.material_override=_mat(Color("#456c63"),0.5,true)
+  body.position.y=1.2 if enemy_is_boss else 1.0
+  body.material_override=_mat(Color("#283d4d") if enemy_is_boss else Color("#456c63"),0.5,true)
   enemy.add_child(body)
  add_child(enemy)
- enemy_hp=100+defeated_count*15
- enemy_attack_timer=0.8
- enemy_alive=true
+ enemy_hp=enemy_hp_max
+ enemy_attack_timer=0.9
 
 func _build_elyra()->void:
  elyra=Node3D.new()
@@ -941,22 +1085,25 @@ func _talk_elyra()->void:
   _notify("Aproxime-se da Guardiã Elyra para conversar.")
   return
  if quest_complete:
-  _notify("Elyra: Você salvou o bosque! Recompensa: 300 XP.")
-  xp+=300
-  if xp>=100:
-   level+=xp/100
-   xp=xp%100
+  gold+=150
+  xp+=250
+  potions+=3
+  while xp>=100:
+   xp-=100
+   level+=1
+   hp=mini(100,hp+20)
   quest_complete=false
   defeated_count=0
+  _notify("Elyra: O Vale está livre! Recompensa: 150 moedas, 250 XP e 3 poções.")
  else:
-  _notify("Elyra: Derrote as cinco criaturas e retorne a mim.")
+  _notify("Elyra: Vença cinco sentinelas e o Guardião da Gruta dos Ecos.")
 
 func _potion()->void:
  if potions<=0: _notify("Você não tem poções."); return
  if hp>=100: _notify("Sua vida está cheia."); return
  potions-=1
- hp=mini(100,hp+35)
- _notify("Poção usada: +35 de vida.")
+ hp=mini(100,hp+42)
+ _notify("Poção usada: +42 de vida.")
 
 func _notify(msg:String)->void:
  if info_label:
