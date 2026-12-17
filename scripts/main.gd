@@ -59,8 +59,8 @@ func _ready() -> void:
  _create_detail_texture()
  get_window().content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
  _build_world()
- _build_camera()
  _build_hero()
+ _build_camera()
  _build_enemy()
  _build_elyra()
  _build_ui()
@@ -109,8 +109,9 @@ func _physics_process(delta: float) -> void:
   var distance:=to_hero.length()
   if distance>1.45 and distance<24.0:
    var chase:=to_hero.normalized()
-   enemy.velocity.x=chase.x*2.0
-   enemy.velocity.z=chase.z*2.0
+   var enemy_speed:=2.8 if enemy_is_boss else 2.0
+   enemy.velocity.x=chase.x*enemy_speed
+   enemy.velocity.z=chase.z*enemy_speed
    enemy.rotation.y=lerp_angle(enemy.rotation.y,atan2(chase.x,chase.z),4.0*delta)
   else:
    enemy.velocity.x=0
@@ -164,6 +165,7 @@ func _build_world() -> void:
  add_child(sun)
  _build_terrain()
  _box("Caminho de pedra",Vector3(0,0.01,2),Vector3(6.2,0.12,70),Color("#82765f"))
+ _box("Trilha para a gruta",Vector3(-18.0,0.015,-13.0),Vector3(35.0,0.12,3.3),Color("#786c58"))
  for i in range(24):
   var a := TAU * float(i)/24.0
   var r := 20.0 + float(i%3)*2.5
