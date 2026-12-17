@@ -1103,7 +1103,10 @@ func _spawn_next_creature()->void:
   var spawn_index:=maxi(0,defeated_count-1)%spots.size()
   var p:Vector2=spots[spawn_index]
   spawn=Vector3(p.x,_terrain_height(terrain_noise,p.x,p.y),p.y)
-  enemy.name="Sentinela Corrompida "+str(defeated_count+1)
+  if defeated_count%2==1:
+   enemy.name="Saqueador das Ruínas"
+  else:
+   enemy.name="Caçador Corrompido"
   enemy_hp_max=100+defeated_count*22
  enemy.position=spawn
  var cs:=CollisionShape3D.new()
@@ -1113,7 +1116,14 @@ func _spawn_next_creature()->void:
  cs.shape=cap
  cs.position.y=1.2 if enemy_is_boss else 1.0
  enemy.add_child(cs)
- var packed:=load("res://assets/characters/zombie.glb") as PackedScene
+ var enemy_model_path:="res://assets/characters/zombie.glb"
+ if enemy_is_boss:
+  enemy_model_path="res://assets/characters/knight.glb"
+ elif defeated_count%2==1:
+  enemy_model_path="res://assets/characters/pirate.glb"
+ elif defeated_count>0:
+  enemy_model_path="res://assets/characters/hero.glb"
+ var packed:=load(enemy_model_path) as PackedScene
  if packed:
   enemy_visual=packed.instantiate() as Node3D
   enemy_visual.name="Modelo 3D - "+enemy.name
