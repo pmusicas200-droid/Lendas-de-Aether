@@ -106,7 +106,7 @@ func _build_world() -> void:
     sun.shadow_enabled = true
     add_child(sun)
 
-    _make_box("Vale de Aether", Vector3(0,-0.5,0), Vector3(100,1,100), Color("426d54"))
+    _make_floor()
     _make_box("Trilha antiga", Vector3(0,0.02,0), Vector3(13,0.06,65), Color("a18a68"))
     _make_box("Plataforma do cristal", Vector3(0,0.08,-17), Vector3(9,0.18,9), Color("657c83"))
     for i in range(38):
@@ -117,6 +117,17 @@ func _build_world() -> void:
     _make_ruin(Vector3(9,0,-21))
     _make_crystal(Vector3(0,1.5,-18))
     _make_box("Pedra do caminho", Vector3(5,0.5,-5), Vector3(2,1,2), Color("687a75"))
+
+func _make_floor() -> void:
+    var floor_body := StaticBody3D.new()
+    var collision := CollisionShape3D.new()
+    var floor_shape := BoxShape3D.new()
+    floor_shape.size = Vector3(100,1,100)
+    collision.shape = floor_shape
+    collision.position.y = -0.5
+    floor_body.add_child(collision)
+    add_child(floor_body)
+    _make_box("Vale de Aether", Vector3(0,-0.5,0), Vector3(100,1,100), Color("426d54"))
 
 func _make_box(label: String, pos: Vector3, size: Vector3, color: Color) -> MeshInstance3D:
     var mesh := MeshInstance3D.new()
@@ -262,7 +273,7 @@ func _build_camera() -> void:
     add_child(camera_pivot)
     camera = Camera3D.new()
     camera.position = Vector3(0,4.5,8.5)
-    camera.rotation_degrees = Vector3(-19,180,0)
+    camera.rotation_degrees = Vector3(-19,0,0)
     camera.current = true
     camera.fov = 70
     camera_pivot.add_child(camera)
@@ -340,6 +351,21 @@ func _make_button(parent: Control, label: String, offset: Vector2, size: Vector2
     b.add_theme_stylebox_override("pressed",_panel_style(color.darkened(0.2)))
     b.add_theme_color_override("font_color",Color.WHITE)
     b.add_theme_color_override("font_hover_color",Color.WHITE)
+    parent.add_child(b)
+    return b
+
+func _make_move_button(parent: Control, label: String, offset: Vector2) -> Button:
+    var b := Button.new()
+    b.text = label
+    b.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+    b.offset_left = offset.x
+    b.offset_top = offset.y
+    b.offset_right = offset.x + 82
+    b.offset_bottom = offset.y + 82
+    b.add_theme_font_size_override("font_size",32)
+    b.add_theme_stylebox_override("normal",_panel_style(Color(0.08,0.15,0.22,0.88)))
+    b.add_theme_stylebox_override("pressed",_panel_style(Color("527e9f")))
+    b.add_theme_color_override("font_color",Color.WHITE)
     parent.add_child(b)
     return b
 
