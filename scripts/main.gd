@@ -131,7 +131,7 @@ func _build_world() -> void:
  env.sky = sky
  env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
  env.ambient_light_color = Color("#e8d8ff")
- env.ambient_light_energy = 0.95
+ env.ambient_light_energy = 0.72
  env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
  env.glow_enabled = true
  env.glow_intensity = 0.55
@@ -143,12 +143,12 @@ func _build_world() -> void:
  add_child(world)
  var sun := DirectionalLight3D.new()
  sun.rotation_degrees = Vector3(-48,-28,0)
- sun.light_energy = 1.35
+ sun.light_energy = 1.05
  sun.directional_shadow_max_distance = 85.0
  sun.shadow_enabled = true
  add_child(sun)
  _build_terrain()
- _box("Caminho de pedra",Vector3(0,0.01,2),Vector3(10,0.12,70),Color("#b8a17d"))
+ _box("Caminho de pedra",Vector3(0,0.01,2),Vector3(6.2,0.12,70),Color("#82765f"))
  for i in range(24):
   var a := TAU * float(i)/24.0
   var r := 20.0 + float(i%3)*2.5
@@ -409,13 +409,11 @@ func _mat(c:Color,r:=0.75,glow:=false) -> StandardMaterial3D:
  m.albedo_color=c
  m.roughness=r
  m.metallic=0.08 if r<0.4 else 0.0
+ m.texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
  if glow:
   m.emission_enabled=true
   m.emission=c
-  m.emission_energy_multiplier=2.2
- elif is_instance_valid(detail_texture):
-  m.albedo_texture=detail_texture
-  m.uv1_scale=Vector3(3,3,3)
+  m.emission_energy_multiplier=1.4
  return m
 
 func _build_hero() -> void:
@@ -1002,12 +1000,19 @@ func _input(event:InputEvent)->void:
    last_look=event.position
 
 func _update_joystick(pos:Vector2)->void:
- # Keep the input origin aligned with the visible pad in _build_hud().
- # The pad is anchored bottom-left at (50, -190) with a 150x150 size.
- var size:=get_viewport().get_visible_rect().size
- var center:=Vector2(125.0,size.y-115.0)
- var radius:=58.0
- joystick=((pos-center)/Vector2(radius,radius)).limit_length(1.0)
+ # Read the actual rendered control rectangle. This stays correct on phones
+ # with different aspect ratios, safe areas and canvas stretch settings.
+ if not is_instance_valid(move_pad):
+  joystick=Vector2.ZERO
+  return
+ var pad_rect:=move_pad.get_global_rect()
+ var center:=pad_rect.get_center()
+ var radius:=maxf(34.0,minf(pad_rect.size.x,pad_rect.size.y)*0.39)
+ var delta:=pos-center
+ if delta.length()<10.0:
+  joystick=Vector2.ZERO
+ else:
+  joystick=(delta/radius).limit_length(1.0)
 
 func _flat(color:Color)->StyleBoxFlat:
  var s:=StyleBoxFlat.new()
