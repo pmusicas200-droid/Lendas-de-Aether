@@ -16,7 +16,7 @@ O vale reúne a fortaleza, a floresta, a aldeia de Brumafria, as ruínas antigas
 
 ## Progressão e recursos
 
-Derrotar inimigos concede experiência e moedas. Ao acumular 100 XP, o personagem sobe de nível, recupera parte da vida e recebe moedas extras. O Guardião concede fragmentos de Aether e poções. A mochila mostra os recursos e permite forjar uma melhoria de arma por 120 moedas, que aumenta o dano e a defesa.
+Derrotar inimigos concede experiência e moedas. Ao acumular 100 XP, o personagem sobe de nível, recupera parte da vida e recebe moedas extras. O Guardião aparece na quinta vitória, usa armadura, chifres e cristais de Aether, e concede fragmentos e poções. A mochila mostra os recursos e permite forjar uma melhoria de arma por 120 moedas, que aumenta o dano e a defesa.
 
 ## Controles
 
@@ -24,4 +24,4 @@ Movimento: toque e arraste no controle circular à esquerda. Câmera: arraste no
 
 ## Observação
 
-A versão atual implementa uma missão repetível e progressão básica. Salvamento persistente, multiplayer, comerciantes funcionais e uma variedade maior de criaturas continuam sendo trabalho futuro.
+A versão atual implementa uma missão repetível, salvamento local do perfil e da etapa da missão, progressão básica e variações visuais entre os inimigos. Salvamento persistente, multiplayer, comerciantes funcionais e uma variedade maior de criaturas continuam sendo trabalho futuro.
