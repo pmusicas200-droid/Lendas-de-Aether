@@ -72,6 +72,13 @@ jobs:
           verbose: true
           presets_to_export: Android
 
+      - name: Copiar APK exportado para pasta do projeto
+        shell: bash
+        run: |
+          mkdir -p build
+          cp "$HOME/.local/share/godot/builds/Android/Lendas-de-Aether.apk" build/Lendas-de-Aether.apk
+          ls -lh build/Lendas-de-Aether.apk
+
       - name: Verificar APK gerado
         shell: bash
         run: |
