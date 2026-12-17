@@ -785,25 +785,31 @@ func _show_lobby() -> void:
  lobby.add_child(hint)
  var row:=HBoxContainer.new()
  row.set_anchors_preset(Control.PRESET_CENTER)
- row.position=Vector2(-555,-55)
- row.size=Vector2(1110,360)
+ row.position=Vector2(-555,-72)
+ row.size=Vector2(1110,400)
  row.add_theme_constant_override("separation",22)
  lobby.add_child(row)
  for n in ["Guerreiro","Mago","Assassino"]:
   var card:=PanelContainer.new()
-  card.custom_minimum_size=Vector2(355,345)
+  card.custom_minimum_size=Vector2(355,385)
   card.size_flags_horizontal=Control.SIZE_EXPAND_FILL
   card.add_theme_stylebox_override("panel",_panel_style(Color(0.045,0.06,0.12,0.96),CLASSES[n].accent))
   row.add_child(card)
   var col:=VBoxContainer.new()
   col.add_theme_constant_override("separation",10)
   card.add_child(col)
-  var sigil:=Label.new()
-  sigil.text={"Guerreiro":"⚔","Mago":"✦","Assassino":"✧"}[n]
-  sigil.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-  sigil.add_theme_font_size_override("font_size",65)
-  sigil.add_theme_color_override("font_color",CLASSES[n].accent)
-  col.add_child(sigil)
+  var portrait:=TextureRect.new()
+  var portrait_path:="res://assets/classes/guerreiro.svg"
+  if n=="Mago":
+   portrait_path="res://assets/classes/mago.svg"
+  elif n=="Assassino":
+   portrait_path="res://assets/classes/assassino.svg"
+  portrait.texture=load(portrait_path) as Texture2D
+  portrait.custom_minimum_size=Vector2(320,168)
+  portrait.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+  portrait.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+  portrait.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
+  col.add_child(portrait)
   var name:=Label.new()
   name.text=n.to_upper()
   name.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
@@ -974,10 +980,10 @@ func _toggle_bag()->void:
   bag_summary.add_theme_font_size_override("font_size",17)
   bag_summary.add_theme_color_override("font_color",Color("#e8e4ef"))
   col.add_child(bag_summary)
-  var upgrade:=_ornate_button(bag_panel,"FORJAR ARMA (120 MOEDAS)",Vector2.ZERO,Vector2(530,54),Color("#bf934e"))
+  var upgrade:=_ornate_button(col,"FORJAR ARMA (120 MOEDAS)",Vector2.ZERO,Vector2(530,54),Color("#bf934e"))
   upgrade.size_flags_horizontal=Control.SIZE_EXPAND_FILL
   upgrade.pressed.connect(_upgrade_weapon)
-  var close:=_ornate_button(bag_panel,"FECHAR",Vector2.ZERO,Vector2(530,48),Color("#61738e"))
+  var close:=_ornate_button(col,"FECHAR",Vector2.ZERO,Vector2(530,48),Color("#61738e"))
   close.size_flags_horizontal=Control.SIZE_EXPAND_FILL
   close.pressed.connect(func(): bag_panel.visible=false)
  bag_panel.visible=not bag_panel.visible
@@ -1084,7 +1090,8 @@ func _spawn_next_creature()->void:
   enemy_hp_max=420
  else:
   var spots:Array[Vector2]=[Vector2(-7,-10),Vector2(7,-14),Vector2(-9,-22),Vector2(8,-25),Vector2(-18,8)]
-  var p:Vector2=spots[(defeated_count-1)%spots.size()]
+  var spawn_index:=maxi(0,defeated_count-1)%spots.size()
+  var p:Vector2=spots[spawn_index]
   spawn=Vector3(p.x,_terrain_height(terrain_noise,p.x,p.y),p.y)
   enemy.name="Sentinela Corrompida "+str(defeated_count+1)
   enemy_hp_max=100+defeated_count*22
