@@ -2,6 +2,7 @@ config_version=5
 
 [application]
 config/name="Lendas de Aether"
+config/icon="res://assets/icon.svg"
 run/main_scene="res://main.tscn"
 config/features=PackedStringArray("4.3", "GL Compatibility")
 
