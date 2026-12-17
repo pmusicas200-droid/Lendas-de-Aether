@@ -42,6 +42,7 @@ var hero_visual: Node3D
 var enemy_visual: Node3D
 var elyra_visual: Node3D
 var hero_action_timer := 0.0
+var terrain_noise: FastNoiseLite
 
 func _ready() -> void:
  _create_detail_texture()
@@ -155,10 +156,12 @@ func _build_world() -> void:
  # Pedras e vegetacao espalhadas pelo bosque
  for i in range(18):
   var p:=Vector3(randf_range(-17,17),0,randf_range(-17,17))
+  p.y = _terrain_height(terrain_noise, p.x, p.z)
   if absf(p.x)>4.5 or absf(p.z)>5.0:
    _rock(p,randf_range(0.45,1.0))
  for i in range(34):
   var p:=Vector3(randf_range(-16,16),0.02,randf_range(-16,16))
+  p.y += _terrain_height(terrain_noise, p.x, p.z)
   if absf(p.x)>4.5 or absf(p.z)>5.0:
    _grass_clump(p)
  _castle()
@@ -168,7 +171,8 @@ func _build_world() -> void:
   _box("Laje",Vector3(randf_range(-5,5),0.09,randf_range(-5,8)),Vector3(randf_range(0.5,1.4),0.12,randf_range(0.5,1.2)),Color("#c6ae8a"))
 
 func _build_terrain() -> void:
- var noise := FastNoiseLite.new()
+ terrain_noise = FastNoiseLite.new()
+ var noise := terrain_noise
  noise.noise_type = FastNoiseLite.TYPE_SIMPLEX
  noise.frequency = 0.028
  noise.fractal_octaves = 4
@@ -200,6 +204,7 @@ func _build_terrain() -> void:
  terrain_instance.mesh = terrain_mesh
  var terrain_material := StandardMaterial3D.new()
  terrain_material.albedo_color = Color("#8b9861")
+ terrain_material.vertex_color_use_as_albedo = true
  terrain_material.albedo_texture = detail_texture
  terrain_material.uv1_scale = Vector3(0.16, 0.16, 0.16)
  terrain_material.roughness = 1.0
@@ -221,7 +226,10 @@ func _terrain_height(noise: FastNoiseLite, x: float, z: float) -> float:
  blend = blend * blend * (3.0 - 2.0 * blend)
  var broad := noise.get_noise_2d(x, z) * 4.2
  var detail := noise.get_noise_2d(x * 2.7 + 91.0, z * 2.7 - 37.0) * 0.7
- return -0.05 + (broad + detail) * blend
+ var road_weight := clampf(1.0 - absf(x) / 6.5, 0.0, 1.0) * clampf(1.0 - absf(z + 1.0) / 37.0, 0.0, 1.0)
+ road_weight = road_weight * road_weight * (3.0 - 2.0 * road_weight)
+ var relief := (broad + detail) * blend * (1.0 - road_weight)
+ return -0.05 + relief
 
 func _terrain_vertex(surface: SurfaceTool, point: Vector3) -> void:
  var uv := Vector2(point.x, point.z) * 0.16
@@ -242,6 +250,7 @@ func _box(n:String,p:Vector3,s:Vector3,c:Color) -> MeshInstance3D:
  return m
 
 func _rock(p:Vector3,scale_value:float)->void:
+ p.y = _terrain_height(terrain_noise, p.x, p.z)
  var rock:=_add_sphere(self,p+Vector3(0,scale_value*0.28,0),scale_value,Color("#777b78"))
  rock.scale=Vector3(1.2,0.72,0.9)
  rock.rotation_degrees=Vector3(randf_range(-15,15),randf_range(0,180),randf_range(-12,12))
@@ -259,6 +268,7 @@ func _grass_clump(p:Vector3)->void:
   blade.material_override=_mat([Color("#91a95e"),Color("#6f9652"),Color("#b0b66a")][i],0.9)
   add_child(blade)
 func _tree(p:Vector3) -> void:
+ p.y = _terrain_height(terrain_noise, p.x, p.z)
  var t := MeshInstance3D.new()
  var cy := CylinderMesh.new()
  cy.top_radius=0.2
@@ -279,6 +289,7 @@ func _tree(p:Vector3) -> void:
   add_child(c)
 
 func _cherry_tree(p:Vector3) -> void:
+ p.y = _terrain_height(terrain_noise, p.x, p.z)
  var trunk := MeshInstance3D.new()
  var cy := CylinderMesh.new()
  cy.top_radius=0.38
@@ -314,26 +325,28 @@ func _cherry_tree(p:Vector3) -> void:
 
 func _castle() -> void:
  var stone:=Color("#8798aa")
- _box("Castelo central",Vector3(0,3,-29),Vector3(17,6,5),stone)
+ var base_y := _terrain_height(terrain_noise, 0.0, -29.0)
+ _box("Castelo central",Vector3(0,3 + base_y,-29),Vector3(17,6,5),stone)
  for x in [-7.0,-2.5,2.5,7.0]:
-  _box("Torre",Vector3(x,5.2,-29),Vector3(2.4,10,2.5),Color("#9eafc1"))
+  _box("Torre",Vector3(x,5.2 + base_y,-29),Vector3(2.4,10,2.5),Color("#9eafc1"))
   var roof:=MeshInstance3D.new()
   var cone:=CylinderMesh.new()
   cone.top_radius=0
   cone.bottom_radius=1.55
   cone.height=3.6
   roof.mesh=cone
-  roof.position=Vector3(x,12,-29)
+  roof.position=Vector3(x,12 + base_y,-29)
   roof.material_override=_mat(Color("#526c9b"))
   add_child(roof)
- _box("Muralha esquerda",Vector3(-13,2,-20),Vector3(2,4,20),stone)
- _box("Muralha direita",Vector3(13,2,-20),Vector3(2,4,20),stone)
+ _box("Muralha esquerda",Vector3(-13,2 + _terrain_height(terrain_noise,-13,-20),-20),Vector3(2,4,20),stone)
+ _box("Muralha direita",Vector3(13,2 + _terrain_height(terrain_noise,13,-20),-20),Vector3(2,4,20),stone)
 
 func _crystal(p:Vector3) -> void:
  var c:=MeshInstance3D.new()
  var prism:=PrismMesh.new()
  prism.size=Vector3(1.6,3.8,1.3)
  c.mesh=prism
+ p.y = _terrain_height(terrain_noise, p.x, p.z) + 1.4
  c.position=p
  c.rotation_degrees=Vector3(0,25,42)
  c.material_override=_mat(Color("#75dfff"),0.2,true)
