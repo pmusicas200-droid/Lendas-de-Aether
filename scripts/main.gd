@@ -241,10 +241,23 @@ func _mat(c:Color,r:=0.75,glow:=false) -> StandardMaterial3D:
  var m:=StandardMaterial3D.new()
  m.albedo_color=c
  m.roughness=r
+ m.metallic=0.08 if r<0.4 else 0.0
  if glow:
   m.emission_enabled=true
   m.emission=c
   m.emission_energy_multiplier=2.2
+ else:
+  var noise:=FastNoiseLite.new()
+  noise.noise_type=FastNoiseLite.TYPE_SIMPLEX
+  noise.frequency=0.045
+  noise.fractal_octaves=4
+  var texture:=NoiseTexture2D.new()
+  texture.width=128
+  texture.height=128
+  texture.seamless=true
+  texture.noise=noise
+  m.albedo_texture=texture
+  m.uv1_scale=Vector3(3,3,3)
  return m
 
 func _build_hero() -> void:
