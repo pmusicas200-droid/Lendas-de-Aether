@@ -657,6 +657,12 @@ func _play_character_animation(model:Node3D, clip:String) -> void:
 
 
 func _build_enemy() -> void:
+ if is_instance_valid(enemy):
+  enemy.queue_free()
+ enemy_is_boss=false
+ enemy_hp_max=100
+ enemy_hp=enemy_hp_max
+ enemy_alive=true
  enemy=CharacterBody3D.new()
  enemy.position=Vector3(2,-0.05,-7)
  var cs:=CollisionShape3D.new()
@@ -857,7 +863,6 @@ func _start_game() -> void:
  enemy_is_boss=false
  quest_complete=false
  skill_cooldown=0.0
- _apply_class_appearance()
  _build_hud()
  hero.global_position=Vector3(0,-0.05,5)
  _build_enemy()
@@ -933,7 +938,7 @@ func _build_hud() -> void:
  talk.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
  talk.position=Vector2(26,-92)
  talk.pressed.connect(_talk_elyra)
- var potion:=_ornate_button(hud,"POÇÃO",Vector2.ZERO,Vector2(135,68),Color("#39876c"))
+ var potion:=_ornate_button(hud,"POÇÃO x"+str(potions),Vector2.ZERO,Vector2(135,68),Color("#39876c"))
  potion.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
  potion.position=Vector2(-155,-198)
  potion.pressed.connect(_potion)
@@ -1192,7 +1197,7 @@ func _notify(msg:String)->void:
 func _refresh_hud()->void:
  if hp_bar: hp_bar.value=hp
  if info_label and notice_timer<=0: info_label.text="Nível "+str(level)+" • XP "+str(xp)+"/100 • Criaturas "+str(defeated_count)+"/5 • Poções "+str(potions)
- if class_label: class_label.text="✦ "+selected_class.to_upper()+" • NÍVEL "+str(level)+" • "+str(gold)+" MOEDAS
+ if class_label: class_label.text="✦ "+selected_class.to_upper()+" • NÍVEL "+str(level)+" • "+str(gold)+" MOEDAS"
  if enemy_hp_bar:
   enemy_hp_bar.max_value=maxi(1,enemy_hp_max)
   enemy_hp_bar.value=enemy_hp
@@ -1200,6 +1205,9 @@ func _refresh_hud()->void:
   enemy_name_label.text=enemy.name if enemy_alive and is_instance_valid(enemy) else ("MISSÃO CONCLUÍDA" if quest_complete else "BOSQUE EM PAZ")
  if is_instance_valid(bag_panel) and bag_panel.visible:
   _refresh_bag()
+ for child in hud.get_children():
+  if child is Button and child.text.begins_with("POÇÃO"):
+   child.text="POÇÃO x"+str(potions)
 
 func _input(event:InputEvent)->void:
  if not in_game: return
